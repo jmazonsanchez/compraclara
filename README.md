@@ -286,6 +286,14 @@ flutter build apk --release
 El instalador limpio (sin datos de prueba) se genera en:
 `build/app/outputs/flutter-apk/app-release.apk`
 
+### Compilación Automática en GitHub Actions (CI/CD)
+El workflow [build-android.yml](.github/workflows/build-android.yml) se ejecuta automáticamente en cada `push` a `main`, en tags `v*` o manualmente desde la pestaña **Actions** de GitHub:
+1. Ejecuta `flutter analyze` y las **23 pruebas automatizadas** (`flutter test`).
+2. Compila automáticamente los APKs limpios de producción (sin data de prueba):
+   - **`CompraClara-arm64-v8a.apk`** (liviano, recomendado para celulares Android modernos).
+   - **`CompraClara-universal.apk`** (compatible con cualquier dispositivo Android).
+3. Sube ambos archivos como **Artifacts** descargables en **Actions** (y crea un **GitHub Release** automático al subir un tag como `v1.0.0`).
+
 ---
 
 ## 9. Política de Data de Prueba (Cero Fugas a Producción)

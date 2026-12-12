@@ -1,0 +1,77 @@
+name: Build Android APK (CompraClara)
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze-test-and-build:
+    name: Analyze, Test & Build Clean Release APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup OpenJDK 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Setup Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Static analysis (flutter analyze)
+        run: flutter analyze
+
+      - name: Run automated test suite (flutter test)
+        run: flutter test
+
+      - name: Build clean release APKs (split-per-abi)
+        run: flutter build apk --release --split-per-abi
+
+      - name: Build clean release APK (universal)
+        run: flutter build apk --release
+
+      - name: Prepare clean release files
+        run: |
+          mkdir -p dist-apks
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist-apks/CompraClara-arm64-v8a.apk
+          cp build/app/outputs/flutter-apk/app-release.apk dist-apks/CompraClara-universal.apk
+          ls -lh dist-apks/
+
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: CompraClara-Android-APKs-${{ github.run_number }}
+          path: dist-apks/*.apk
+          retention-days: 30
+
+      - name: Publish GitHub Release on version tag (v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist-apks/*.apk
+          generate_release_notes: true
