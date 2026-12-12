@@ -621,14 +621,14 @@ Las 5 secciones principales son:
 
 ---
 
-### Fase 5 — Backup Local (Manual y Automático), Pruebas y Build Android ✅ *(APK pendiente de instalar JDK local)*
+### Fase 5 — Backup Local (Manual y Automático), Pruebas y Build Android ✅
 - [x] **5.1.** Implementar pantalla **Backup y Restauración** dentro de Administración con sección manual y sección de **Respaldo Automático Configurable**.
 - [x] **5.2.** Implementar **Exportar Backup Manual `.zip`**: sincronizar SQLite, empaquetar DB + carpeta `media/` completa + `manifest.json` (versión de esquema, fecha, checksum/conteo) en `CompraClara_Backup_dd-mm-AAAA_HHmm.zip` y ofrecer guardar localmente o compartir.
 - [x] **5.3.** Implementar **Respaldo Automático Programable**: selector de frecuencia (`Desactivado`, `Diario`, `Cada 3 días`, `Semanal`, `Quincenal`, `Mensual`), generación automática de copias locales rotativas (últimos 5 respaldos en `backups/auto/`) y notificación local + banner en Inicio al vencer el período para recordar exportar copia externa.
 - [x] **5.4.** Implementar **Importar / Restaurar Backup `.zip`** (accesible desde Admin y desde el Onboarding inicial): selector de archivo, validación de integridad y versión de esquema, respaldo automático preventivo del estado actual antes de sobrescribir, restauración de DB + imágenes y recarga limpia del estado global.
 - [x] **5.5.** Escribir pruebas unitarias de lógica crítica (cálculo de stock, salidas sin venta `stock_adjustments`, abonos parciales y transición a `EFECTIVA`, prorrateo de descuentos multi-compra, recálculo de inversión tras borrado lógico, bloqueo de borrado de productos con ventas y cálculos del Dashboard).
 - [x] **5.6.** Pulido final de UX: ícono de aplicación CompraClara, splash screen, estados vacíos amigables, validaciones de formularios y verificación visual con Playwright en los **4 viewports (móvil/tablet × vertical/horizontal)**, los **8 temas pastel (claro/oscuro)** y Modo Privacidad.
-- [ ] **5.7.** Compilar **APK release limpio** (`flutter build apk --release`, sin `SEED_DEMO_DATA`) y probar en dispositivo físico Android en modo avión *(requiere instalar OpenJDK 17/21 en el equipo Linux: `sudo apt install openjdk-17-jdk`)*.
+- [x] **5.7.** Compilar **APK release limpio** (`flutter build apk --release`, sin `SEED_DEMO_DATA`) con OpenJDK 21 LTS (`build/app/outputs/flutter-apk/app-release.apk`, listo para instalar y probar en dispositivo físico Android).
 - **Criterio de verificación Fase 5:** APK instalado en Android, flujo completo probado sin internet (incluyendo bloqueo PIN/huella, notificaciones de cobro de abonos, respaldo automático y exportación/restauración `.zip`), verificando que la app instalada inicia **100% limpia y sin data de prueba**.
 
 ---

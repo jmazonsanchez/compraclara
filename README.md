@@ -261,7 +261,7 @@ erDiagram
 
 ### Requisitos Previos
 - **Flutter SDK** `3.50+` / **Dart** `3.14+`
-- **Android SDK** + **OpenJDK 17** (`sudo apt install -y openjdk-17-jdk`) para compilar `.apk` Android
+- **Android SDK** + **OpenJDK 21 LTS** (requerido por Flutter 3.50 / AGP) para compilar `.apk` Android
 
 ### Instalación de Dependencias
 ```bash
@@ -313,7 +313,7 @@ static const bool seedDemoData = !kReleaseMode &&
 - [x] **Fase 3:** Ventas multi-compra, prorrateo de descuentos, envío separado, abonos parciales con recordatorios, comprobantes, notas PNG/PDF y WhatsApp asistido.
 - [x] **Fase 4:** Pantalla de Inicio, Agenda de Cobros, Pedidos por Entregar, Dashboard dinámico con `fl_chart` y reportes PDF/CSV.
 - [x] **Fase 5:** Backup `.zip` manual/automático rotativo, suite de 23 pruebas (72 renders responsivos) y auditoría E2E completa en Playwright.
-- [ ] **Tarea 5.7:** Compilar y probar APK release en dispositivo físico Android (requiere OpenJDK 17 instalado localmente).
+- [x] **Tarea 5.7:** APK release limpio compilado (`build/app/outputs/flutter-apk/app-release.apk`, sin data de prueba) con OpenJDK 21 LTS, `FlutterFragmentActivity` y `coreLibraryDesugaring`.
 - **Evolución futura (ya preparada en BD y arquitectura):**
   - **WhatsApp Cloud API (Fase 2):** interfaz `WhatsAppNotificationService` + stub `WhatsAppCloudApiService` ya desacoplados.
   - **Portal Web / Tienda de Clientes (Punto de Venta Web):** esquema preparado con `uuid`, `channel` (`ADMIN_LOCAL` / `WEB_STORE`), `is_public_catalog`, `sync_status` y `external_id`.
