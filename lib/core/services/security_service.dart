@@ -183,7 +183,7 @@ class SecurityService {
     if (kIsWeb) return false;
     try {
       return await _localAuth.authenticate(
-        localizedReason: 'Confirma tu identidad para ingresar a CompraClara',
+        localizedReason: 'Confirma tu identidad para ingresar a Compra Clara',
         biometricOnly: true,
         persistAcrossBackgrounding: true,
       );

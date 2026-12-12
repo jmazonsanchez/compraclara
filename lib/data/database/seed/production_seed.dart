@@ -67,13 +67,17 @@ abstract final class ProductionSeed {
         final templates = [
           MessageTemplatesCompanion.insert(
             templateKey: MessageTemplateKey.salePending,
-            title: 'Pedido Pendiente de Pago',
-            body: 'Hola {cliente} 👋, gracias por tu pedido en *{negocio}*.\n\n'
+            title: 'Venta de Producto (Resumen y Pago)',
+            body: 'Hola {cliente} 👋, ¡acabas de realizar tu compra en *{negocio}*!\n\n'
+                '*Detalle de tu compra:*\n'
                 '{detalle}\n'
-                'Envío: {envio}\n'
-                '*Total a pagar: {total}*\n\n'
-                '{datos_bancarios}\n'
-                'Envíanos tu comprobante para confirmar tu pedido ✨',
+                'Subtotal productos: {subtotal}\n'
+                'Descuento: {descuento}\n'
+                'Envío a domicilio: {envio}\n'
+                '*Total a cancelar: {total}*\n\n'
+                'Puedes realizar tu pago en *Efectivo* o mediante *Transferencia bancaria*:\n'
+                '{datos_bancarios}\n\n'
+                'Si pagas por transferencia, envíanos tu comprobante por este medio para confirmar tu pedido ✨',
             updatedAt: now,
           ),
           MessageTemplatesCompanion.insert(
@@ -113,6 +117,37 @@ abstract final class ProductionSeed {
 
         for (final tpl in templates) {
           await db.into(db.messageTemplates).insert(tpl);
+        }
+      } else {
+        // Actualiza la plantilla base SALE_PENDING si aún conserva el texto antiguo sin personalizar.
+        final oldPending = existingTemplates
+            .where(
+              (t) =>
+                  t.templateKey == MessageTemplateKey.salePending &&
+                  t.title == 'Pedido Pendiente de Pago',
+            )
+            .firstOrNull;
+        if (oldPending != null) {
+          await (db.update(db.messageTemplates)
+                ..where((t) => t.id.equals(oldPending.id)))
+              .write(
+            MessageTemplatesCompanion(
+              title: const Value('Venta de Producto (Resumen y Pago)'),
+              body: const Value(
+                'Hola {cliente} 👋, ¡acabas de realizar tu compra en *{negocio}*!\n\n'
+                '*Detalle de tu compra:*\n'
+                '{detalle}\n'
+                'Subtotal productos: {subtotal}\n'
+                'Descuento: {descuento}\n'
+                'Envío a domicilio: {envio}\n'
+                '*Total a cancelar: {total}*\n\n'
+                'Puedes realizar tu pago en *Efectivo* o mediante *Transferencia bancaria*:\n'
+                '{datos_bancarios}\n\n'
+                'Si pagas por transferencia, envíanos tu comprobante por este medio para confirmar tu pedido ✨',
+              ),
+              updatedAt: Value(now),
+            ),
+          );
         }
       }
     });

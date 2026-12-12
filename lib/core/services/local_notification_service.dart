@@ -104,7 +104,7 @@ class LocalNotificationService {
     try {
       await _plugin.show(
         id: 99001,
-        title: 'Respaldo de CompraClara recomendado',
+        title: 'Respaldo de Compra Clara recomendado',
         body:
             'Han pasado $daysElapsed días desde tu último backup. Exporta una copia .zip fuera del celular para proteger tus datos.',
         notificationDetails: const NotificationDetails(

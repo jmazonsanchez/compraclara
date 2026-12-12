@@ -1,5 +1,5 @@
-import 'dart:typed_data';
-
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,11 +7,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/services/media_storage_service.dart';
 import '../../core/utils/currency_formatter.dart';
+import '../../core/utils/product_images_codec.dart';
 import '../../data/database/app_database.dart';
 import '../../data/providers/app_providers.dart';
 
 /// Formulario Nuevo / Editar Producto con:
-/// - Foto comprimida automáticamente
+/// - Múltiples fotos comprimidas automáticamente (con selección de portada Principal)
 /// - Botón **`Guardar y agregar otro`** para carga rápida de lotes grandes (50+ productos)
 Future<bool?> showProductFormDialog(
   BuildContext context,
@@ -30,6 +31,16 @@ Future<bool?> showProductFormDialog(
   );
 }
 
+class _DraftPhoto {
+  const _DraftPhoto({
+    this.existingPath,
+    required this.bytes,
+  });
+
+  final String? existingPath;
+  final Uint8List bytes;
+}
+
 class _ProductFormDialog extends ConsumerStatefulWidget {
   const _ProductFormDialog({
     required this.purchaseId,
@@ -46,6 +57,8 @@ class _ProductFormDialog extends ConsumerStatefulWidget {
 }
 
 class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
+  static const int _maxPhotos = 10;
+
   final _formKey = GlobalKey<FormState>();
   final _nameCtrl = TextEditingController();
   final _qtyCtrl = TextEditingController(text: '1');
@@ -61,9 +74,8 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
   late int _categoryId;
   String _gender = ProductGender.mujer;
   bool _isPublicCatalog = true;
-  Uint8List? _pendingPhotoBytes;
-  Uint8List? _existingPhotoPreviewBytes;
-  String? _existingImagePath;
+  final List<_DraftPhoto> _photos = [];
+  bool _photosDirty = false;
   bool _saving = false;
   int _savedCountInBatch = 0;
 
@@ -84,17 +96,28 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
       _notesCtrl.text = e.notes ?? '';
       _gender = e.gender;
       _isPublicCatalog = e.isPublicCatalog;
-      _existingImagePath = e.imagePath;
-      if (e.imagePath != null && e.imagePath!.isNotEmpty) {
-        _loadExistingPhoto(e.imagePath!);
+      final existingPaths = ProductImagesCodec.parse(e.imagePath);
+      if (existingPaths.isNotEmpty) {
+        _loadExistingPhotos(existingPaths);
       }
     }
   }
 
-  Future<void> _loadExistingPhoto(String path) async {
-    final bytes = await ref.read(mediaStorageProvider).readBytes(path);
-    if (mounted && bytes != null && bytes.isNotEmpty) {
-      setState(() => _existingPhotoPreviewBytes = bytes);
+  Future<void> _loadExistingPhotos(List<String> paths) async {
+    final media = ref.read(mediaStorageProvider);
+    final loaded = <_DraftPhoto>[];
+    for (final path in paths) {
+      final bytes = await media.readBytes(path);
+      if (bytes != null && bytes.isNotEmpty) {
+        loaded.add(_DraftPhoto(existingPath: path, bytes: bytes));
+      }
+    }
+    if (mounted && loaded.isNotEmpty) {
+      setState(() {
+        _photos
+          ..clear()
+          ..addAll(loaded);
+      });
     }
   }
 
@@ -112,33 +135,110 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
     super.dispose();
   }
 
-  Future<void> _pickPhoto() async {
-    try {
-      final picked = await _picker.pickImage(source: ImageSource.gallery);
-      if (picked == null) return;
-      final raw = await picked.readAsBytes();
-      final compressed = MediaStorageService.compressImageBytes(raw);
-      setState(() => _pendingPhotoBytes = compressed);
-    } catch (e) {
-      if (!mounted) return;
+  Future<void> _pickPhotos() async {
+    final remaining = _maxPhotos - _photos.length;
+    if (remaining <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo cargar la foto: $e')),
+        const SnackBar(
+          content: Text('Puedes agregar hasta $_maxPhotos fotos por producto.'),
+        ),
       );
+      return;
     }
+
+    try {
+      final added = <_DraftPhoto>[];
+      if (kIsWeb) {
+        final picked = await FilePicker.pickFiles(
+          type: FileType.image,
+        );
+        if (picked.isEmpty) return;
+        for (final file in picked.take(remaining)) {
+          final raw = await file.xFile.readAsBytes();
+          if (raw.isEmpty) continue;
+          final compressed = MediaStorageService.compressImageBytes(raw);
+          added.add(_DraftPhoto(bytes: compressed));
+        }
+      } else {
+        List<XFile> picked = await _picker.pickMultiImage();
+        if (picked.isEmpty) return;
+        if (picked.length > remaining) {
+          picked = picked.take(remaining).toList();
+        }
+        for (final file in picked) {
+          final raw = await file.readAsBytes();
+          if (raw.isEmpty) continue;
+          final compressed = MediaStorageService.compressImageBytes(raw);
+          added.add(_DraftPhoto(bytes: compressed));
+        }
+      }
+
+      if (added.isNotEmpty && mounted) {
+        setState(() {
+          _photos.addAll(added);
+          _photosDirty = true;
+        });
+      }
+    } catch (e) {
+      // Fallback a selección individual si el navegador/plataforma no soporta multi-select.
+      try {
+        final single = await _picker.pickImage(source: ImageSource.gallery);
+        if (single == null) return;
+        final raw = await single.readAsBytes();
+        final compressed = MediaStorageService.compressImageBytes(raw);
+        if (mounted) {
+          setState(() {
+            _photos.add(_DraftPhoto(bytes: compressed));
+            _photosDirty = true;
+          });
+        }
+      } catch (inner) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('No se pudieron cargar las fotos: $inner')),
+        );
+      }
+    }
+  }
+
+  void _removePhotoAt(int index) {
+    setState(() {
+      _photos.removeAt(index);
+      _photosDirty = true;
+    });
+  }
+
+  void _makePrimaryPhoto(int index) {
+    if (index <= 0 || index >= _photos.length) return;
+    setState(() {
+      final item = _photos.removeAt(index);
+      _photos.insert(0, item);
+      _photosDirty = true;
+    });
   }
 
   Future<void> _save({required bool keepAdding}) async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
     try {
-      String? imagePath = _existingImagePath;
-      var updateImage = false;
-      if (_pendingPhotoBytes != null) {
-        imagePath = await ref.read(mediaStorageProvider).saveCompressedImage(
-              rawBytes: _pendingPhotoBytes!,
+      String? encodedImagePaths;
+      final updateImage = widget.existing == null || _photosDirty;
+
+      if (updateImage) {
+        final media = ref.read(mediaStorageProvider);
+        final savedPaths = <String>[];
+        for (final photo in _photos) {
+          if (photo.existingPath != null && photo.existingPath!.isNotEmpty) {
+            savedPaths.add(photo.existingPath!);
+          } else {
+            final saved = await media.saveCompressedImage(
+              rawBytes: photo.bytes,
               folder: MediaFolder.products,
             );
-        updateImage = true;
+            savedPaths.add(saved);
+          }
+        }
+        encodedImagePaths = ProductImagesCodec.encode(savedPaths);
       }
 
       final qty = int.parse(_qtyCtrl.text.trim());
@@ -160,7 +260,7 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
             color: _colorCtrl.text,
             brand: _brandCtrl.text,
             notes: _notesCtrl.text,
-            imagePath: imagePath,
+            imagePath: encodedImagePaths,
             updateImage: updateImage,
           );
       ref.read(dataRevisionProvider.notifier).bump();
@@ -175,8 +275,8 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
           _colorCtrl.clear();
           _skuCtrl.clear();
           _notesCtrl.clear();
-          _pendingPhotoBytes = null;
-          _existingImagePath = null;
+          _photos.clear();
+          _photosDirty = false;
         });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -223,51 +323,166 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // Galería multi-foto del producto
                 Row(
                   children: [
-                    InkWell(
-                      onTap: _pickPhoto,
-                      borderRadius: BorderRadius.circular(14),
-                      child: Container(
-                        width: 68,
-                        height: 68,
-                        decoration: BoxDecoration(
-                          color: scheme.surfaceContainer,
+                    Expanded(
+                      child: Text(
+                        _photos.isEmpty
+                            ? 'Fotos del producto (opcional, puedes subir varias)'
+                            : 'Fotos del producto (${_photos.length}/$_maxPhotos)',
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                      ),
+                    ),
+                    if (_photos.length > 1)
+                      Text(
+                        'Toca una para portada',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 84,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: _photos.length + (_photos.length < _maxPhotos ? 1 : 0),
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
+                    itemBuilder: (context, idx) {
+                      if (idx == 0 && _photos.length < _maxPhotos) {
+                        return InkWell(
+                          onTap: _pickPhotos,
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: scheme.outlineVariant),
-                        ),
-                        child: (_pendingPhotoBytes ??
-                                    _existingPhotoPreviewBytes) !=
-                                null
-                            ? ClipRRect(
-                                borderRadius: BorderRadius.circular(13),
+                          child: Container(
+                            width: 80,
+                            height: 80,
+                            decoration: BoxDecoration(
+                              color: scheme.surfaceContainer,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: scheme.outlineVariant),
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.add_photo_alternate_outlined,
+                                  color: scheme.primary,
+                                  size: 24,
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  _photos.isEmpty ? 'Agregar' : '+ Fotos',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .labelSmall
+                                      ?.copyWith(
+                                        color: scheme.primary,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }
+
+                      final photoIdx =
+                          _photos.length < _maxPhotos ? idx - 1 : idx;
+                      final photo = _photos[photoIdx];
+                      final isPrimary = photoIdx == 0;
+
+                      return Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          InkWell(
+                            onTap: isPrimary
+                                ? null
+                                : () => _makePrimaryPhoto(photoIdx),
+                            borderRadius: BorderRadius.circular(14),
+                            child: Container(
+                              width: 80,
+                              height: 80,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: isPrimary
+                                      ? scheme.primary
+                                      : scheme.outlineVariant,
+                                  width: isPrimary ? 2 : 1,
+                                ),
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
                                 child: Image.memory(
-                                  (_pendingPhotoBytes ??
-                                      _existingPhotoPreviewBytes)!,
+                                  photo.bytes,
                                   fit: BoxFit.cover,
                                 ),
-                              )
-                            : Icon(
-                                Icons.add_a_photo_outlined,
-                                color: scheme.primary,
                               ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _nameCtrl,
-                        textCapitalization: TextCapitalization.sentences,
-                        decoration: const InputDecoration(
-                          labelText: 'Nombre del producto *',
-                          hintText: 'Ej. Blusa Satinada',
-                        ),
-                        validator: (v) => (v == null || v.trim().isEmpty)
-                            ? 'Requerido'
-                            : null,
-                      ),
-                    ),
-                  ],
+                            ),
+                          ),
+                          if (isPrimary)
+                            Positioned(
+                              left: 4,
+                              bottom: 4,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 5,
+                                  vertical: 1.5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: scheme.primary,
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  'Portada',
+                                  style: TextStyle(
+                                    color: scheme.onPrimary,
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          Positioned(
+                            top: 2,
+                            right: 2,
+                            child: InkWell(
+                              onTap: () => _removePhotoAt(photoIdx),
+                              borderRadius: BorderRadius.circular(999),
+                              child: Container(
+                                width: 22,
+                                height: 22,
+                                decoration: BoxDecoration(
+                                  color: scheme.surface.withValues(alpha: 0.9),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  Icons.close_rounded,
+                                  size: 14,
+                                  color: scheme.error,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _nameCtrl,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    labelText: 'Nombre del producto *',
+                    hintText: 'Ej. Blusa Satinada',
+                  ),
+                  validator: (v) =>
+                      (v == null || v.trim().isEmpty) ? 'Requerido' : null,
                 ),
                 const SizedBox(height: 12),
                 Row(
@@ -276,7 +491,9 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                       child: DropdownButtonFormField<int>(
                         initialValue: categories.any((c) => c.id == _categoryId)
                             ? _categoryId
-                            : (categories.isNotEmpty ? categories.first.id : null),
+                            : (categories.isNotEmpty
+                                ? categories.first.id
+                                : null),
                         isExpanded: true,
                         decoration:
                             const InputDecoration(labelText: 'Categoría'),
@@ -340,7 +557,7 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                           decimal: true,
                         ),
                         decoration: const InputDecoration(
-                          labelText: 'Compra \$ *',
+                          labelText: 'Costo \$ *',
                           hintText: '0.00',
                         ),
                         validator: (v) {

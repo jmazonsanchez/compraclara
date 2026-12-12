@@ -7,13 +7,13 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>CompraClara</string>
+	<string>Compra Clara</string>
 	<key>NSCameraUsageDescription</key>
-	<string>CompraClara usa la cámara para fotografiar productos, logo y comprobantes de transferencia.</string>
+	<string>Compra Clara usa la cámara para fotografiar productos, logo y comprobantes de transferencia.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>CompraClara accede a tus fotos para seleccionar imágenes de productos, logo y comprobantes.</string>
+	<string>Compra Clara accede a tus fotos para seleccionar imágenes de productos, logo y comprobantes.</string>
 	<key>NSFaceIDUsageDescription</key>
-	<string>CompraClara usa Face ID para proteger el acceso a tu información financiera.</string>
+	<string>Compra Clara usa Face ID para proteger el acceso a tu información financiera.</string>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>whatsapp</string>

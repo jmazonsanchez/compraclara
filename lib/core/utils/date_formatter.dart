@@ -22,15 +22,15 @@ abstract final class DateFormatter {
     return formatDate(parsed);
   }
 
-  /// Genera el nombre estándar de una compra:
-  /// `COMPRA <N> - <CATEGORÍA> [dd-mm-AAAA]`
+  /// Genera el nombre estándar de un ingreso/compra de stock:
+  /// `STOCK <N> - <CATEGORÍA> [dd-mm-AAAA]`
   static String buildPurchaseName({
     required int sequenceNumber,
     required String categoryName,
     required DateTime date,
   }) {
     final cleanCategory = categoryName.trim().toUpperCase();
-    return 'COMPRA $sequenceNumber - $cleanCategory [${formatDate(date)}]';
+    return 'STOCK $sequenceNumber - $cleanCategory [${formatDate(date)}]';
   }
 
   static String nowIsoUtc() => DateTime.now().toUtc().toIso8601String();

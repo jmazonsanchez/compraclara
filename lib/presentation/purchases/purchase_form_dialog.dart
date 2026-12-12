@@ -134,7 +134,7 @@ class _PurchaseFormDialogState extends ConsumerState<_PurchaseFormDialog> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error al guardar compra: $e')),
+        SnackBar(content: Text('Error al guardar ingreso de stock: $e')),
       );
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -151,7 +151,11 @@ class _PurchaseFormDialogState extends ConsumerState<_PurchaseFormDialog> {
     }
 
     return AlertDialog(
-      title: Text(widget.existing == null ? 'Nueva Compra' : 'Editar Compra'),
+      title: Text(
+        widget.existing == null
+            ? 'Nuevo Ingreso de Stock'
+            : 'Editar Ingreso de Stock',
+      ),
       content: SizedBox(
         width: 480,
         child: SingleChildScrollView(
@@ -165,7 +169,7 @@ class _PurchaseFormDialogState extends ConsumerState<_PurchaseFormDialog> {
                   initialValue: _categoryId,
                   isExpanded: true,
                   decoration: const InputDecoration(
-                    labelText: 'Categoría de la compra *',
+                    labelText: 'Categoría del stock *',
                     prefixIcon: Icon(Icons.category_outlined),
                   ),
                   items: [
@@ -185,8 +189,8 @@ class _PurchaseFormDialogState extends ConsumerState<_PurchaseFormDialog> {
                 TextFormField(
                   controller: _nameCtrl,
                   decoration: const InputDecoration(
-                    labelText: 'Nombre de la compra *',
-                    hintText: 'COMPRA 1 - BLUSAS [dd-mm-AAAA]',
+                    labelText: 'Nombre del ingreso de stock *',
+                    hintText: 'STOCK 1 - BLUSAS [dd-mm-AAAA]',
                     prefixIcon: Icon(Icons.inventory_2_outlined),
                   ),
                   onChanged: (_) => _nameEditedManually = true,
@@ -198,7 +202,7 @@ class _PurchaseFormDialogState extends ConsumerState<_PurchaseFormDialog> {
                   onPressed: _pickDate,
                   icon: const Icon(Icons.calendar_today_outlined, size: 18),
                   label: Text(
-                    'Fecha de compra: ${DateFormatter.formatDate(_purchaseDate)}',
+                    'Fecha de compra de stock: ${DateFormatter.formatDate(_purchaseDate)}',
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -206,7 +210,7 @@ class _PurchaseFormDialogState extends ConsumerState<_PurchaseFormDialog> {
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Permite abonos parciales / pago por partes'),
                   subtitle: const Text(
-                    'Habilita cuotas con fecha de cobro y recordatorio por WhatsApp en ventas de esta compra',
+                    'Habilita cuotas con fecha de cobro y recordatorio por WhatsApp en ventas de este stock',
                   ),
                   value: _allowsPartialPayments,
                   onChanged: (v) => setState(() => _allowsPartialPayments = v),
@@ -217,7 +221,7 @@ class _PurchaseFormDialogState extends ConsumerState<_PurchaseFormDialog> {
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
                   decoration: const InputDecoration(
-                    labelText: 'Gastos adicionales de la compra (USD, opcional)',
+                    labelText: 'Gastos adicionales de compra de stock (USD, opcional)',
                     hintText: '0.00 (ej. flete, envío proveedor)',
                     prefixIcon: Icon(Icons.local_shipping_outlined),
                   ),

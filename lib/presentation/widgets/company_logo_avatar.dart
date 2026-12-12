@@ -51,17 +51,26 @@ class CompanyLogoAvatar extends ConsumerWidget {
   }
 
   Widget _fallback(ColorScheme scheme) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: scheme.primaryContainer,
-        borderRadius: BorderRadius.circular(borderRadius),
-      ),
-      child: Icon(
-        Icons.shopping_bag_rounded,
-        size: size * 0.54,
-        color: scheme.onPrimaryContainer,
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(borderRadius),
+      child: Image.asset(
+        'assets/images/app_logo.png',
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            color: scheme.primaryContainer,
+            borderRadius: BorderRadius.circular(borderRadius),
+          ),
+          child: Icon(
+            Icons.shopping_bag_rounded,
+            size: size * 0.54,
+            color: scheme.onPrimaryContainer,
+          ),
+        ),
       ),
     );
   }

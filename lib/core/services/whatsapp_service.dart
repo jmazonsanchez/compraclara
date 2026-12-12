@@ -107,18 +107,23 @@ abstract final class WhatsAppTemplateRenderer {
         .join('\n');
 
     final bankBlock = primaryBank == null
-        ? ''
-        : 'Datos para transferencia:\n'
-            'Banco: ${primaryBank.bankName} (${primaryBank.accountType})\n'
-            'Cuenta: ${primaryBank.accountNumber}\n'
-            'Titular: ${primaryBank.holderName}'
-            '${(primaryBank.holderIdDoc?.isNotEmpty ?? false) ? '\nC.I./RUC: ${primaryBank.holderIdDoc}' : ''}';
+        ? '_(Registra tu cuenta bancaria en Admin > Cuentas Bancarias)_'
+        : '🏦 *Datos para transferencia:*\n'
+            '• Banco: ${primaryBank.bankName}\n'
+            '• Tipo de cuenta: ${primaryBank.accountType}\n'
+            '• Número de cuenta: ${primaryBank.accountNumber}\n'
+            '• Titular: ${primaryBank.holderName}'
+            '${(primaryBank.holderIdDoc?.isNotEmpty ?? false) ? '\n• Cédula / RUC: ${primaryBank.holderIdDoc}' : ''}';
 
     final s = saleDetail.sale;
     return templateBody
         .replaceAll('{negocio}', businessName)
         .replaceAll('{cliente}', saleDetail.customer.name)
         .replaceAll('{detalle}', detailLines)
+        .replaceAll(
+          '{subtotal}',
+          CurrencyFormatter.formatCents(s.productsSubtotalCents),
+        )
         .replaceAll(
           '{descuento}',
           CurrencyFormatter.formatCents(s.discountTotalCents),
@@ -138,6 +143,11 @@ abstract final class WhatsAppTemplateRenderer {
           DateFormatter.formatIsoDate(s.nextPaymentDate),
         )
         .replaceAll('{datos_bancarios}', bankBlock)
+        .replaceAll('{banco}', primaryBank?.bankName ?? '-')
+        .replaceAll('{tipo_cuenta}', primaryBank?.accountType ?? '-')
+        .replaceAll('{numero_cuenta}', primaryBank?.accountNumber ?? '-')
+        .replaceAll('{titular}', primaryBank?.holderName ?? '-')
+        .replaceAll('{cedula}', primaryBank?.holderIdDoc ?? '-')
         .replaceAll(RegExp(r'\n{3,}'), '\n\n')
         .trim();
   }

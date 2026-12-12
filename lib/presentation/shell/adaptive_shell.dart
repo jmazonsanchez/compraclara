@@ -30,7 +30,7 @@ const List<AppSectionItem> kAppSections = [
     selectedIcon: Icons.home_rounded,
   ),
   AppSectionItem(
-    label: 'Compras',
+    label: 'Stock',
     icon: Icons.inventory_2_outlined,
     selectedIcon: Icons.inventory_2_rounded,
   ),

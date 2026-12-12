@@ -448,7 +448,7 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Buscador rápido (todas las compras habilitadas)',
+              'Buscador rápido (todo el stock habilitado)',
               style: Theme.of(context)
                   .textTheme
                   .titleSmall
@@ -458,7 +458,7 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
             TextField(
               controller: _searchCtrl,
               decoration: const InputDecoration(
-                hintText: 'Buscar por nombre, compra, categoría, talla...',
+                hintText: 'Buscar por nombre, stock, categoría, talla...',
                 prefixIcon: Icon(Icons.search_rounded),
               ),
               onChanged: (_) => setState(() {}),
@@ -809,10 +809,10 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
                   title: const Text('Pago por partes / Abonos'),
                   subtitle: Text(
                     _cart.isEmpty
-                        ? 'Agrega productos para verificar si la compra permite abonos'
+                        ? 'Agrega productos para verificar si el stock permite abonos'
                         : (_allCartItemsAllowInstallments
                             ? 'Habilitado · Solicitará fecha de cobro para recordatorio'
-                            : 'No disponible: al menos un producto pertenece a una compra sin abonos'),
+                            : 'No disponible: al menos un producto pertenece a un stock sin abonos'),
                   ),
                   value: _isInstallment,
                   onChanged: _allCartItemsAllowInstallments

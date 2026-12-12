@@ -1,11 +1,11 @@
 {
-    "name": "compraclara",
-    "short_name": "compraclara",
+    "name": "Compra Clara",
+    "short_name": "Compra Clara",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#FFF8FA",
+    "theme_color": "#B85472",
+    "description": "Compra Clara - Administración local de compras, stock, ventas y ganancias.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

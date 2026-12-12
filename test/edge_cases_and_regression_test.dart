@@ -10,6 +10,7 @@ import 'package:compraclara/core/services/receipt_and_report_service.dart';
 import 'package:compraclara/core/services/security_service.dart';
 import 'package:compraclara/core/services/whatsapp_service.dart';
 import 'package:compraclara/core/utils/currency_formatter.dart';
+import 'package:compraclara/core/utils/product_images_codec.dart';
 import 'package:compraclara/data/database/app_database.dart';
 import 'package:compraclara/data/providers/app_providers.dart';
 import 'package:compraclara/data/repositories/admin_repository.dart';
@@ -517,6 +518,149 @@ void main() {
       expect(catalogPdf.length, greaterThan(1000));
       expect(reportPdf.length, greaterThan(1000));
     });
+
+    test('Múltiples imágenes por producto: códec compatible, guardado y respaldo .zip completo', () async {
+      expect(ProductImagesCodec.parse(null), isEmpty);
+      expect(ProductImagesCodec.parse('media/products/a.jpg'), ['media/products/a.jpg']);
+
+      final p1 = await media.saveBytes(
+        bytes: Uint8List.fromList([10, 20, 30]),
+        folder: MediaFolder.products,
+        fileName: 'foto1.jpg',
+      );
+      final p2 = await media.saveBytes(
+        bytes: Uint8List.fromList([40, 50, 60]),
+        folder: MediaFolder.products,
+        fileName: 'foto2.jpg',
+      );
+      final p3 = await media.saveBytes(
+        bytes: Uint8List.fromList([70, 80, 90]),
+        folder: MediaFolder.products,
+        fileName: 'foto3.jpg',
+      );
+
+      final encoded = ProductImagesCodec.encode([p1, p2, p3]);
+      expect(ProductImagesCodec.parse(encoded), [p1, p2, p3]);
+      expect(ProductImagesCodec.primary(encoded), p1);
+
+      final cats = await adminRepo.watchActiveCategories().first;
+      final purchaseId = await invRepo.savePurchase(
+        categoryId: cats.first.id,
+        name: 'COMPRA 1 - MULTIFOTO [12-12-2026]',
+        purchaseDate: DateTime(2026, 12, 12),
+        allowsPartialPayments: false,
+        additionalExpensesCents: 0,
+      );
+      await invRepo.saveProduct(
+        purchaseId: purchaseId,
+        categoryId: cats.first.id,
+        name: 'Vestido Gala',
+        gender: ProductGender.mujer,
+        initialQty: 2,
+        costPriceCents: 1200,
+        salePriceCents: 2800,
+        imagePath: encoded,
+      );
+
+      // Exportar backup debe empaquetar las 3 imágenes del producto
+      final exported = await backup.buildBackupZip();
+      expect(exported.mediaCount, 3);
+
+      // Limpiar media y restaurar desde .zip -> deben volver las 3 fotos
+      media.files.clear();
+      final restored = await backup.restoreFromZip(exported.zipBytes);
+      expect(restored.restoredMediaFiles, 3);
+      expect(await media.readBytes(p1), isNotNull);
+      expect(await media.readBytes(p2), isNotNull);
+      expect(await media.readBytes(p3), isNotNull);
+    });
+
+    test('Plantilla de venta incluye compra, valores, efectivo/transferencia y datos bancarios completos', () async {
+      await adminRepo.completeOnboarding(
+        companyName: 'Boutique Sol',
+        countryName: 'Ecuador',
+        phoneCountryCode: '+593',
+        phoneNumber: '0991112233',
+        themeMode: 'light',
+        themePaletteId: AppPastelPalette.pastelRose.id,
+      );
+      await adminRepo.saveBankAccount(
+        bankName: 'Banco Pichincha',
+        accountType: 'Ahorros',
+        accountNumber: '2200998877',
+        holderName: 'Juan Pérez',
+        holderIdDoc: '1712345678',
+        isPrimary: true,
+      );
+      final bank = (await adminRepo.watchActiveBankAccounts().first).first;
+      final cats = await adminRepo.watchActiveCategories().first;
+      final custId = await adminRepo.saveCustomer(
+        name: 'Sofía',
+        phoneCountryCode: '+593',
+        phoneNumber: '0991234567',
+      );
+      final purchaseId = await invRepo.savePurchase(
+        categoryId: cats.first.id,
+        name: 'STOCK 1 - BLUSAS [12-12-2026]',
+        purchaseDate: DateTime(2026, 12, 12),
+        allowsPartialPayments: false,
+        additionalExpensesCents: 0,
+      );
+      final prodId = await invRepo.saveProduct(
+        purchaseId: purchaseId,
+        categoryId: cats.first.id,
+        name: 'Blusa Perla',
+        gender: ProductGender.mujer,
+        initialQty: 3,
+        costPriceCents: 700,
+        salePriceCents: 1850,
+      );
+      final saleId = await salesRepo.saveSale(
+        customerId: custId,
+        lines: [
+          CartLineInput(
+            productId: prodId,
+            purchaseId: purchaseId,
+            productName: 'Blusa Perla',
+            purchaseName: 'STOCK 1 - BLUSAS [12-12-2026]',
+            purchaseAllowsPartialPayments: false,
+            unitCostCents: 700,
+            originalUnitPriceCents: 1850,
+            finalUnitPriceCents: 1850,
+            quantity: 2,
+            maxAvailableQty: 3,
+          ),
+        ],
+        orderDiscountType: OrderDiscountType.none,
+        orderDiscountValue: 0,
+        shippingFeeCents: 300,
+        isInstallment: false,
+      );
+
+      final detail = (await salesRepo.getSaleDetail(saleId))!;
+      final templates = await adminRepo.watchMessageTemplates().first;
+      final tpl = templates
+          .firstWhere((t) => t.templateKey == MessageTemplateKey.salePending);
+      final rendered = WhatsAppTemplateRenderer.render(
+        templateBody: tpl.body,
+        saleDetail: detail,
+        config: await adminRepo.getConfig(),
+        primaryBank: bank,
+      );
+
+      expect(rendered, contains('acabas de realizar tu compra'));
+      expect(rendered, contains('Boutique Sol'));
+      expect(rendered, contains(r'$37.00'));
+      expect(rendered, contains(r'$3.00'));
+      expect(rendered, contains(r'$40.00'));
+      expect(rendered, contains('Efectivo'));
+      expect(rendered, contains('Transferencia'));
+      expect(rendered, contains('Banco Pichincha'));
+      expect(rendered, contains('Ahorros'));
+      expect(rendered, contains('2200998877'));
+      expect(rendered, contains('Juan Pérez'));
+      expect(rendered, contains('1712345678'));
+    });
   });
 
   group('Pruebas de UI crítica: LockScreen global y Dashboard solo completadas', () {
@@ -657,8 +801,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
 
-      expect(find.textContaining('Ver compras completadas (1)'), findsOneWidget);
-      await tester.tap(find.textContaining('Ver compras completadas (1)'));
+      expect(find.textContaining('Ver stocks completados (1)'), findsOneWidget);
+      await tester.tap(find.textContaining('Ver stocks completados (1)'));
       await tester.pump(const Duration(milliseconds: 250));
 
       // Ahora muestra el análisis de la compra completada y aviso de inversión 0

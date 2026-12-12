@@ -1,9 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/constants/app_constants.dart';
 import '../../core/utils/responsive.dart';
 import '../../data/providers/app_providers.dart';
 import '../widgets/company_logo_avatar.dart';
+import 'about_screen.dart';
 import 'backup_screen.dart';
 import 'bank_accounts_screen.dart';
 import 'categories_screen.dart';
@@ -59,6 +61,11 @@ enum _AdminSection {
     title: 'Backup Manual y Automático',
     subtitle: 'Exportar/importar .zip y copias programadas',
     icon: Icons.backup_outlined,
+  ),
+  about(
+    title: 'Acerca de',
+    subtitle: 'Versión ${AppConstants.appVersion} · Información de la app',
+    icon: Icons.info_outline_rounded,
   );
 
   const _AdminSection({
@@ -96,6 +103,7 @@ class _AdminHubScreenState extends ConsumerState<AdminHubScreen> {
       _AdminSection.whatsapp => WhatsAppTemplatesView(embedded: embedded),
       _AdminSection.trash => TrashView(embedded: embedded),
       _AdminSection.backup => BackupView(embedded: embedded),
+      _AdminSection.about => AboutView(embedded: embedded),
     };
   }
 

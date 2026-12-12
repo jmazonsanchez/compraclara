@@ -124,7 +124,9 @@ class TrashView extends ConsumerWidget {
                 ),
             ],
             if (trash.purchases.isNotEmpty) ...[
-              _SectionHeader(title: 'Compras (${trash.purchases.length})'),
+              _SectionHeader(
+                title: 'Ingresos de Stock (${trash.purchases.length})',
+              ),
               for (final p in trash.purchases)
                 _TrashTile(
                   icon: Icons.inventory_2_outlined,

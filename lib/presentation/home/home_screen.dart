@@ -149,7 +149,7 @@ class HomeScreen extends ConsumerWidget {
                                       ?.copyWith(fontWeight: FontWeight.w700),
                                 ),
                                 Text(
-                                  'Hoy es ${DateFormatter.formatDate(now)} · ${enabledPurchases.length} compra(s) habilitada(s)',
+                                  'Hoy es ${DateFormatter.formatDate(now)} · ${enabledPurchases.length} ingreso(s) de stock habilitado(s)',
                                   style: Theme.of(context)
                                       .textTheme
                                       .bodySmall
@@ -179,7 +179,7 @@ class HomeScreen extends ConsumerWidget {
                           FilledButton.tonalIcon(
                             onPressed: () => showPurchaseFormDialog(context, ref),
                             icon: const Icon(Icons.add_box_outlined),
-                            label: const Text('Nueva Compra'),
+                            label: const Text('Nuevo Stock'),
                           ),
                           OutlinedButton.icon(
                             onPressed: () => Navigator.of(context).push(
@@ -312,7 +312,7 @@ class HomeScreen extends ConsumerWidget {
               ],
               const SizedBox(height: 16),
               Text(
-                'Compras Habilitadas (${enabledPurchases.length})',
+                'Ingresos de Stock Habilitados (${enabledPurchases.length})',
                 style: Theme.of(context)
                     .textTheme
                     .titleMedium
@@ -324,7 +324,7 @@ class HomeScreen extends ConsumerWidget {
                   child: Padding(
                     padding: const EdgeInsets.all(20),
                     child: Text(
-                      'Aún no tienes compras habilitadas. Toca "+ Nueva Compra" para comenzar.',
+                      'Aún no tienes ingresos de stock habilitados. Toca "Nuevo Stock" para comenzar.',
                       style: TextStyle(color: scheme.onSurfaceVariant),
                     ),
                   ),

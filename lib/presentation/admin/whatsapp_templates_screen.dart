@@ -13,6 +13,7 @@ class WhatsAppTemplatesView extends ConsumerWidget {
     '{negocio}',
     '{cliente}',
     '{detalle}',
+    '{subtotal}',
     '{descuento}',
     '{envio}',
     '{total}',
@@ -20,6 +21,11 @@ class WhatsAppTemplatesView extends ConsumerWidget {
     '{saldo}',
     '{fecha_cobro}',
     '{datos_bancarios}',
+    '{banco}',
+    '{tipo_cuenta}',
+    '{numero_cuenta}',
+    '{titular}',
+    '{cedula}',
   ];
 
   Future<void> _openTemplateEditor(
@@ -158,7 +164,7 @@ class WhatsAppTemplatesView extends ConsumerWidget {
                 const SizedBox(height: 6),
                 Text(
                   'Teléfono del negocio: $phoneDisplay\n'
-                  'Al registrar ventas o cobrar abonos, CompraClara abrirá tu WhatsApp '
+                  'Al registrar ventas o cobrar abonos, Compra Clara abrirá tu WhatsApp '
                   'con el mensaje prellenado en 1 toque.',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),

@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -36,7 +35,8 @@ class _SaleDetailViewState extends ConsumerState<SaleDetailView> {
   Future<void> _openRegisterPaymentDialog(SaleWithDetails detail) async {
     final s = detail.sale;
     final banks =
-        ref.read(activeBankAccountsProvider).asData?.value ?? const [];
+        await ref.read(adminRepositoryProvider).watchActiveBankAccounts().first;
+    if (!mounted) return;
     final amountCtrl = TextEditingController(
       text: (s.balanceDueCents / 100).toStringAsFixed(2),
     );
@@ -225,44 +225,168 @@ class _SaleDetailViewState extends ConsumerState<SaleDetailView> {
   }
 
   Future<void> _sendWhatsApp(SaleWithDetails detail) async {
-    final config = ref.read(businessConfigStreamProvider).asData?.value;
-    final banks =
-        ref.read(activeBankAccountsProvider).asData?.value ?? const [];
-    final primaryBank =
-        banks.where((b) => b.isPrimary).firstOrNull ?? banks.firstOrNull;
-    final templates =
-        ref.read(messageTemplatesProvider).asData?.value ?? const [];
+    final adminRepo = ref.read(adminRepositoryProvider);
+    final config = await adminRepo.getConfig();
+    final banks = await adminRepo.watchActiveBankAccounts().first;
+    final templates = await adminRepo.watchMessageTemplates().first;
+    if (!mounted) return;
 
-    final targetKey = switch (detail.sale.status) {
+    final defaultKey = switch (detail.sale.status) {
       SaleStatus.efectiva => MessageTemplateKey.saleEffective,
       SaleStatus.enAbonos => MessageTemplateKey.paymentReminder,
       _ => MessageTemplateKey.salePending,
     };
 
-    final tpl = templates.where((t) => t.templateKey == targetKey).firstOrNull;
-    final body = tpl?.body ??
-        'Hola {cliente}, tu pedido en *{negocio}* por {total} está en estado ${detail.sale.status}.';
-    final msg = WhatsAppTemplateRenderer.render(
-      templateBody: body,
-      saleDetail: detail,
-      config: config,
-      primaryBank: primaryBank,
+    var selectedKey = templates.any((t) => t.templateKey == defaultKey)
+        ? defaultKey
+        : (templates.isNotEmpty
+            ? templates.first.templateKey
+            : MessageTemplateKey.salePending);
+    BankAccountRow? selectedBank =
+        banks.where((b) => b.isPrimary).firstOrNull ?? banks.firstOrNull;
+
+    String buildText(String key, BankAccountRow? bank) {
+      final tpl = templates.where((t) => t.templateKey == key).firstOrNull;
+      final body = tpl?.body ??
+          'Hola {cliente} 👋, ¡acabas de realizar tu compra en *{negocio}*!\n\n'
+              '{detalle}\n'
+              'Envío: {envio}\n'
+              '*Total a cancelar: {total}*\n\n'
+              'Puedes cancelar en *Efectivo* o *Transferencia bancaria*:\n'
+              '{datos_bancarios}';
+      return WhatsAppTemplateRenderer.render(
+        templateBody: body,
+        saleDetail: detail,
+        config: config,
+        primaryBank: bank,
+      );
+    }
+
+    final msgCtrl = TextEditingController(
+      text: buildText(selectedKey, selectedBank),
     );
 
-    await ref.read(whatsappServiceProvider).sendMessage(
-          phoneCountryCode: detail.customer.phoneCountryCode,
-          phoneNumber: detail.customer.phoneNumber ?? '',
-          message: msg,
-        );
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => AlertDialog(
+          title: const Text('Enviar mensaje de venta'),
+          content: SizedBox(
+            width: 500,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (templates.isNotEmpty) ...[
+                    DropdownButtonFormField<String>(
+                      key: ValueKey('wa_tpl_$selectedKey'),
+                      initialValue: selectedKey,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Plantilla de mensaje',
+                      ),
+                      items: [
+                        for (final t in templates)
+                          DropdownMenuItem(
+                            value: t.templateKey,
+                            child: Text(t.title, overflow: TextOverflow.ellipsis),
+                          ),
+                      ],
+                      onChanged: (v) {
+                        if (v == null) return;
+                        setModalState(() {
+                          selectedKey = v;
+                          msgCtrl.text = buildText(selectedKey, selectedBank);
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  if (banks.isNotEmpty) ...[
+                    DropdownButtonFormField<int?>(
+                      key: ValueKey('wa_bank_${selectedBank?.id}'),
+                      initialValue: selectedBank?.id,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Cuenta bancaria a incluir',
+                      ),
+                      items: [
+                        for (final b in banks)
+                          DropdownMenuItem<int?>(
+                            value: b.id,
+                            child: Text(
+                              '${b.bankName} (${b.accountType}) · ${b.accountNumber}',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                      ],
+                      onChanged: (id) {
+                        setModalState(() {
+                          selectedBank =
+                              banks.where((b) => b.id == id).firstOrNull;
+                          msgCtrl.text = buildText(selectedKey, selectedBank);
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  TextField(
+                    controller: msgCtrl,
+                    maxLines: 10,
+                    decoration: const InputDecoration(
+                      labelText: 'Vista previa del mensaje (editable)',
+                      alignLabelWithHint: true,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cerrar'),
+            ),
+            OutlinedButton.icon(
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: msgCtrl.text));
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Mensaje copiado al portapapeles.'),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.copy_rounded, size: 18),
+              label: const Text('Copiar'),
+            ),
+            FilledButton.icon(
+              onPressed: () async {
+                final textToSend = msgCtrl.text;
+                Navigator.of(ctx).pop();
+                await ref.read(whatsappServiceProvider).sendMessage(
+                      phoneCountryCode: detail.customer.phoneCountryCode,
+                      phoneNumber: detail.customer.phoneNumber ?? '',
+                      message: textToSend,
+                    );
+              },
+              icon: const Icon(Icons.chat_outlined, size: 18),
+              label: const Text('WhatsApp'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _shareReceipt(
     SaleWithDetails detail, {
     required bool asPng,
   }) async {
-    final config = ref.read(businessConfigStreamProvider).asData?.value;
-    final banks =
-        ref.read(activeBankAccountsProvider).asData?.value ?? const [];
+    final adminRepo = ref.read(adminRepositoryProvider);
+    final config = await adminRepo.getConfig();
+    final banks = await adminRepo.watchActiveBankAccounts().first;
     final primaryBank =
         banks.where((b) => b.isPrimary).firstOrNull ?? banks.firstOrNull;
     final media = ref.read(mediaStorageProvider);

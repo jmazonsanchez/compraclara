@@ -6,6 +6,7 @@ import 'package:drift/drift.dart';
 import '../../data/database/app_database.dart';
 import '../constants/app_constants.dart';
 import '../utils/date_formatter.dart';
+import '../utils/product_images_codec.dart';
 import 'media_storage_service.dart';
 import 'security_service.dart';
 
@@ -92,8 +93,8 @@ class BackupService {
       }
     }
     for (final p in products) {
-      if (p.imagePath != null && p.imagePath!.isNotEmpty) {
-        mediaPaths.add(p.imagePath!);
+      for (final imgPath in ProductImagesCodec.parse(p.imagePath)) {
+        mediaPaths.add(imgPath);
       }
     }
     for (final pay in salePayments) {
@@ -221,9 +222,10 @@ class BackupService {
     final manifest =
         jsonDecode(utf8.decode(manifestFile.content as List<int>))
             as Map<String, dynamic>;
-    if (manifest['app'] != AppConstants.appName) {
+    if (manifest['app'] != AppConstants.appName &&
+        manifest['app'] != 'CompraClara') {
       throw const FormatException(
-        'El archivo seleccionado no pertenece a CompraClara.',
+        'El archivo seleccionado no pertenece a Compra Clara.',
       );
     }
 

@@ -32,7 +32,7 @@ class _PurchasesScreenState extends ConsumerState<PurchasesScreen> {
 
     return summariesAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text('Error cargando compras: $e')),
+      error: (e, _) => Center(child: Text('Error cargando ingresos de stock: $e')),
       data: (allSummaries) {
         final filtered = allSummaries.where((s) {
           if (_statusFilter != 'TODAS' && s.purchase.status != _statusFilter) {
@@ -67,7 +67,7 @@ class _PurchasesScreenState extends ConsumerState<PurchasesScreen> {
                       Expanded(
                         child: TextField(
                           decoration: const InputDecoration(
-                            hintText: 'Buscar compra o categoría...',
+                            hintText: 'Buscar stock o categoría...',
                             prefixIcon: Icon(Icons.search_rounded),
                           ),
                           onChanged: (v) => setState(() => _search = v.trim()),
@@ -82,7 +82,7 @@ class _PurchasesScreenState extends ConsumerState<PurchasesScreen> {
                           }
                         },
                         icon: const Icon(Icons.add_rounded),
-                        label: const Text('Compra'),
+                        label: const Text('Nuevo Stock'),
                       ),
                     ],
                   ),
@@ -96,9 +96,9 @@ class _PurchasesScreenState extends ConsumerState<PurchasesScreen> {
                         spacing: 6,
                         children: [
                           for (final st in const [
-                            (PurchaseStatus.habilitada, 'Habilitadas'),
-                            (PurchaseStatus.completada, 'Completadas'),
-                            ('TODAS', 'Todas'),
+                            (PurchaseStatus.habilitada, 'Habilitados'),
+                            (PurchaseStatus.completada, 'Completados'),
+                            ('TODAS', 'Todos'),
                           ])
                             ChoiceChip(
                               label: Text(st.$2),
@@ -137,12 +137,12 @@ class _PurchasesScreenState extends ConsumerState<PurchasesScreen> {
                             ),
                             const SizedBox(height: 10),
                             const Text(
-                              'No hay compras en esta vista',
+                              'No hay ingresos de stock en esta vista',
                               style: TextStyle(fontWeight: FontWeight.w700),
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              'Crea tu primera compra (ej. COMPRA 1 - BLUSAS) para registrar productos y controlar tu stock.',
+                              'Registra tu primer ingreso de stock (ej. STOCK 1 - BLUSAS) para cargar productos y controlar tus existencias.',
                               textAlign: TextAlign.center,
                               style: TextStyle(color: scheme.onSurfaceVariant),
                             ),
@@ -151,7 +151,7 @@ class _PurchasesScreenState extends ConsumerState<PurchasesScreen> {
                               onPressed: () =>
                                   showPurchaseFormDialog(context, ref),
                               icon: const Icon(Icons.add_rounded),
-                              label: const Text('Crear primera compra'),
+                              label: const Text('Registrar primer stock'),
                             ),
                           ],
                         ),
@@ -210,7 +210,9 @@ class _PurchasesScreenState extends ConsumerState<PurchasesScreen> {
                       embedded: true,
                     )
                   : const Center(
-                      child: Text('Selecciona una compra para ver su detalle'),
+                      child: Text(
+                        'Selecciona un ingreso de stock para ver su detalle',
+                      ),
                     ),
             ),
           ],

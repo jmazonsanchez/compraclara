@@ -116,16 +116,16 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   const SizedBox(height: 12),
                   Text(
                     completedCount > 0
-                        ? 'Todas tus compras están completadas'
-                        : 'No hay compras habilitadas para analizar',
+                        ? 'Todos tus ingresos de stock están completados'
+                        : 'No hay ingresos de stock habilitados para analizar',
                     textAlign: TextAlign.center,
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 6),
                   Text(
                     completedCount > 0
-                        ? 'Tienes $completedCount compra(s) completada(s). Activa el filtro para consultar sus resultados finales.'
-                        : 'Crea una compra en la pestaña Compras para ver sus métricas y ganancias aquí.',
+                        ? 'Tienes $completedCount ingreso(s) de stock completado(s). Activa el filtro para consultar sus resultados finales.'
+                        : 'Registra un ingreso de stock en la pestaña Stock para ver sus métricas y ganancias aquí.',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: scheme.onSurfaceVariant),
                   ),
@@ -134,7 +134,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     FilledButton.tonalIcon(
                       onPressed: () => setState(() => _includeCompleted = true),
                       icon: const Icon(Icons.history_rounded),
-                      label: Text('Ver compras completadas ($completedCount)'),
+                      label: Text('Ver stocks completados ($completedCount)'),
                     ),
                   ],
                 ],
@@ -252,7 +252,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                               initialValue: active.purchase.id,
                               isExpanded: true,
                               decoration: const InputDecoration(
-                                labelText: 'Compra seleccionada',
+                                labelText: 'Ingreso de stock seleccionado',
                                 prefixIcon: Icon(Icons.inventory_2_outlined),
                               ),
                               items: [
@@ -270,7 +270,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             ),
                           ),
                           FilterChip(
-                            label: const Text('Incluir completadas'),
+                            label: const Text('Incluir completados'),
                             selected: _includeCompleted,
                             onSelected: (v) =>
                                 setState(() => _includeCompleted = v),
@@ -337,7 +337,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           const SizedBox(height: 8),
                           Text(
                             active.totalInvestmentCents == 0
-                                ? 'Agrega productos o gastos adicionales a esta compra para calcular el punto de equilibrio.'
+                                ? 'Agrega productos o gastos adicionales a este ingreso de stock para calcular el punto de equilibrio.'
                                 : (active.missingToBreakEvenCents > 0
                                     ? 'Falta ${CurrencyFormatter.formatCents(active.missingToBreakEvenCents, hideAmount: hideAmounts)} en ventas efectivas para recuperar el 100% invertido.'
                                     : '¡Inversión 100% recuperada! Utilidad libre acumulada: ${CurrencyFormatter.formatCents(active.freeProfitOverInvestmentCents, hideAmount: hideAmounts)}'),

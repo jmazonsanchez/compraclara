@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
@@ -7,6 +9,7 @@ import '../../core/services/catalog_pdf_service.dart';
 import '../../core/services/receipt_and_report_service.dart';
 import '../../core/utils/currency_formatter.dart';
 import '../../core/utils/date_formatter.dart';
+import '../../core/utils/product_images_codec.dart';
 import '../../data/providers/app_providers.dart';
 import '../../domain/models/inventory_models.dart';
 import '../../domain/models/sales_models.dart';
@@ -364,15 +367,15 @@ class _PurchaseDetailViewState extends ConsumerState<PurchaseDetailView> {
                               itemBuilder: (_) => [
                                 const PopupMenuItem(
                                   value: 'edit',
-                                  child: Text('Editar compra'),
+                                  child: Text('Editar ingreso de stock'),
                                 ),
                                 PopupMenuItem(
                                   value: 'toggle_status',
                                   child: Text(
                                     summary.purchase.status ==
                                             PurchaseStatus.habilitada
-                                        ? 'Marcar como COMPLETADA'
-                                        : 'Rehabilitar compra',
+                                        ? 'Marcar stock como COMPLETADO'
+                                        : 'Rehabilitar stock',
                                   ),
                                 ),
                                 const PopupMenuItem(
@@ -385,7 +388,9 @@ class _PurchaseDetailViewState extends ConsumerState<PurchaseDetailView> {
                                 ),
                                 const PopupMenuItem(
                                   value: 'delete',
-                                  child: Text('Eliminar compra (Papelera)'),
+                                  child: Text(
+                                    'Eliminar ingreso de stock (Papelera)',
+                                  ),
                                 ),
                               ],
                           ),
@@ -490,7 +495,7 @@ class _PurchaseDetailViewState extends ConsumerState<PurchaseDetailView> {
                 child: filteredProducts.isEmpty
                     ? Center(
                         child: Text(
-                          'No hay productos registrados en esta compra.',
+                          'No hay productos registrados en este ingreso de stock.',
                           style: TextStyle(color: scheme.onSurfaceVariant),
                         ),
                       )
@@ -501,6 +506,7 @@ class _PurchaseDetailViewState extends ConsumerState<PurchaseDetailView> {
                         itemBuilder: (context, idx) {
                           final item = filteredProducts[idx];
                           final p = item.product;
+                          final imagePaths = ProductImagesCodec.parse(p.imagePath);
                           return Card(
                             child: Padding(
                               padding: const EdgeInsets.all(12),
@@ -508,53 +514,81 @@ class _PurchaseDetailViewState extends ConsumerState<PurchaseDetailView> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Row(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
+                                      if (imagePaths.isNotEmpty) ...[
+                                        _ProductThumbGalleryTrigger(
+                                          productName: p.name,
+                                          imagePaths: imagePaths,
+                                        ),
+                                        const SizedBox(width: 10),
+                                      ],
                                       Expanded(
-                                        child: Text(
-                                          p.name,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .titleSmall
-                                              ?.copyWith(
-                                                fontWeight: FontWeight.w700,
-                                              ),
-                                        ),
-                                      ),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                          vertical: 3,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: item.availableQty > 0
-                                              ? scheme.primaryContainer
-                                              : scheme.surfaceContainerHigh,
-                                          borderRadius:
-                                              BorderRadius.circular(999),
-                                        ),
-                                        child: Text(
-                                          'Disp: ${item.availableQty}/${p.initialQty}',
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .labelSmall
-                                              ?.copyWith(
-                                                fontWeight: FontWeight.w700,
-                                              ),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Row(
+                                              children: [
+                                                Expanded(
+                                                  child: Text(
+                                                    p.name,
+                                                    style: Theme.of(context)
+                                                        .textTheme
+                                                        .titleSmall
+                                                        ?.copyWith(
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                        ),
+                                                  ),
+                                                ),
+                                                Container(
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
+                                                    horizontal: 8,
+                                                    vertical: 3,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    color: item.availableQty > 0
+                                                        ? scheme
+                                                            .primaryContainer
+                                                        : scheme
+                                                            .surfaceContainerHigh,
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                      999,
+                                                    ),
+                                                  ),
+                                                  child: Text(
+                                                    'Disp: ${item.availableQty}/${p.initialQty}',
+                                                    style: Theme.of(context)
+                                                        .textTheme
+                                                        .labelSmall
+                                                        ?.copyWith(
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                        ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                            const SizedBox(height: 4),
+                                            Text(
+                                              '${item.categoryName} · ${p.gender}'
+                                              '${(p.size?.isNotEmpty ?? false) ? ' · Talla ${p.size}' : ''}'
+                                              '${(p.color?.isNotEmpty ?? false) ? ' · ${p.color}' : ''}',
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .bodySmall
+                                                  ?.copyWith(
+                                                    color:
+                                                        scheme.onSurfaceVariant,
+                                                  ),
+                                            ),
+                                          ],
                                         ),
                                       ),
                                     ],
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    '${item.categoryName} · ${p.gender}'
-                                    '${(p.size?.isNotEmpty ?? false) ? ' · Talla ${p.size}' : ''}'
-                                    '${(p.color?.isNotEmpty ?? false) ? ' · ${p.color}' : ''}',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodySmall
-                                        ?.copyWith(
-                                          color: scheme.onSurfaceVariant,
-                                        ),
                                   ),
                                   const SizedBox(height: 6),
                                   Wrap(
@@ -562,7 +596,7 @@ class _PurchaseDetailViewState extends ConsumerState<PurchaseDetailView> {
                                     runSpacing: 4,
                                     children: [
                                       Text(
-                                        'Compra: ${CurrencyFormatter.formatCents(p.costPriceCents, hideAmount: hideAmounts)}',
+                                        'Costo: ${CurrencyFormatter.formatCents(p.costPriceCents, hideAmount: hideAmounts)}',
                                         style: const TextStyle(fontSize: 12.5),
                                       ),
                                       Text(
@@ -674,7 +708,7 @@ class _PurchaseDetailViewState extends ConsumerState<PurchaseDetailView> {
                 child: purchaseSales.isEmpty
                     ? Center(
                         child: Text(
-                          'Aún no hay ventas asociadas a esta compra.',
+                          'Aún no hay ventas asociadas a este ingreso de stock.',
                           style: TextStyle(color: scheme.onSurfaceVariant),
                         ),
                       )
@@ -769,6 +803,145 @@ class _MiniMetric extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _ProductThumbGalleryTrigger extends ConsumerWidget {
+  const _ProductThumbGalleryTrigger({
+    required this.productName,
+    required this.imagePaths,
+  });
+
+  final String productName;
+  final List<String> imagePaths;
+
+  Future<void> _openGallery(BuildContext context, WidgetRef ref) async {
+    final media = ref.read(mediaStorageProvider);
+    final loaded = <Uint8List>[];
+    for (final path in imagePaths) {
+      final bytes = await media.readBytes(path);
+      if (bytes != null && bytes.isNotEmpty) {
+        loaded.add(bytes);
+      }
+    }
+    if (loaded.isEmpty || !context.mounted) return;
+
+    var currentPage = 0;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Dialog(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 540, maxHeight: 560),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppBar(
+                  automaticallyImplyLeading: false,
+                  title: Text(
+                    loaded.length > 1
+                        ? '$productName (${currentPage + 1}/${loaded.length})'
+                        : productName,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  actions: [
+                    IconButton(
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
+                Expanded(
+                  child: PageView.builder(
+                    itemCount: loaded.length,
+                    onPageChanged: (i) => setModalState(() => currentPage = i),
+                    itemBuilder: (_, i) => InteractiveViewer(
+                      child: Image.memory(loaded[i], fit: BoxFit.contain),
+                    ),
+                  ),
+                ),
+                if (loaded.length > 1)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: List.generate(
+                        loaded.length,
+                        (i) => Container(
+                          margin: const EdgeInsets.symmetric(horizontal: 3),
+                          width: i == currentPage ? 18 : 7,
+                          height: 7,
+                          decoration: BoxDecoration(
+                            color: i == currentPage
+                                ? Theme.of(ctx).colorScheme.primary
+                                : Theme.of(ctx).colorScheme.outlineVariant,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final media = ref.watch(mediaStorageProvider);
+    final extra = imagePaths.length - 1;
+
+    return FutureBuilder<Uint8List?>(
+      future: media.readBytes(imagePaths.first),
+      builder: (context, snap) {
+        final bytes = snap.data;
+        if (bytes == null || bytes.isEmpty) return const SizedBox.shrink();
+        return InkWell(
+          onTap: () => _openGallery(context, ref),
+          borderRadius: BorderRadius.circular(10),
+          child: Stack(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Image.memory(
+                  bytes,
+                  width: 52,
+                  height: 52,
+                  fit: BoxFit.cover,
+                ),
+              ),
+              if (extra > 0)
+                Positioned(
+                  right: 2,
+                  bottom: 2,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.primary,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      '+$extra',
+                      style: TextStyle(
+                        color: scheme.onPrimary,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

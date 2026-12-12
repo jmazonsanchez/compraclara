@@ -176,11 +176,22 @@ void main() {
       (tester) async {
     await _verifyScreenAcross4Viewports(
       tester: tester,
-      child: const OnboardingScreen(),
+      child: const OnboardingScreen(initialStep: 0),
       db: db,
       media: media,
       security: security,
-      verify: () => expect(find.textContaining('CompraClara'), findsWidgets),
+      verify: () {
+        expect(find.textContaining('Bienvenido a Compra Clara'), findsOneWidget);
+        expect(find.text('Comenzar'), findsOneWidget);
+      },
+    );
+    await _verifyScreenAcross4Viewports(
+      tester: tester,
+      child: const OnboardingScreen(initialStep: 1),
+      db: db,
+      media: media,
+      security: security,
+      verify: () => expect(find.text('Configura tu negocio'), findsOneWidget),
     );
     await _verifyScreenAcross4Viewports(
       tester: tester,

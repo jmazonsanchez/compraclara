@@ -36,7 +36,7 @@ class _BackupViewState extends ConsumerState<BackupView> {
             ),
           ],
           text:
-              'Respaldo CompraClara (${result.totalRecords} registros, ${result.mediaCount} imágenes)',
+              'Respaldo Compra Clara (${result.totalRecords} registros, ${result.mediaCount} imágenes)',
           subject: result.fileName,
         ),
       );
@@ -94,7 +94,7 @@ class _BackupViewState extends ConsumerState<BackupView> {
         title: const Text('Restaurar respaldo .zip'),
         content: const Text(
           'Esta acción reemplazará los datos actuales con los del respaldo seleccionado.\n\n'
-          'Por seguridad, CompraClara guardará primero un respaldo preventivo automático antes de sobrescribir.',
+          'Por seguridad, Compra Clara guardará primero un respaldo preventivo automático antes de sobrescribir.',
         ),
         actions: [
           TextButton(
@@ -238,7 +238,7 @@ class _BackupViewState extends ConsumerState<BackupView> {
                       ),
                       const SizedBox(height: 8),
                       const Text(
-                        'Define cada cuántos días CompraClara genera una copia rotativa local (conservando las últimas 5) y te avisa en Inicio para exportar una copia externa.',
+                        'Define cada cuántos días Compra Clara genera una copia rotativa local (conservando las últimas 5) y te avisa en Inicio para exportar una copia externa.',
                       ),
                       const SizedBox(height: 12),
                       DropdownButtonFormField<int>(

@@ -35,7 +35,7 @@ void main() {
           categoryName: 'Blusas',
           date: date,
         ),
-        'COMPRA 1 - BLUSAS [11-12-2026]',
+        'STOCK 1 - BLUSAS [11-12-2026]',
       );
     });
 
