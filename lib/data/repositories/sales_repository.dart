@@ -71,6 +71,9 @@ class SalesRepository {
           ..where((t) => t.isDeleted.equals(false))
           ..orderBy([(t) => OrderingTerm.asc(t.paymentDate)]))
         .get();
+    final allInstallments = await (_db.select(_db.saleInstallments)
+          ..orderBy([(t) => OrderingTerm.asc(t.installmentNumber)]))
+        .get();
 
     final itemsBySale = <int, List<SaleItemDetail>>{};
     for (final it in allItems) {
@@ -89,6 +92,11 @@ class SalesRepository {
       paymentsBySale.putIfAbsent(p.saleId, () => []).add(p);
     }
 
+    final installmentsBySale = <int, List<SaleInstallmentRow>>{};
+    for (final inst in allInstallments) {
+      installmentsBySale.putIfAbsent(inst.saleId, () => []).add(inst);
+    }
+
     final result = <SaleWithDetails>[];
     for (final s in sales) {
       final items = itemsBySale[s.id] ?? const [];
@@ -104,6 +112,7 @@ class SalesRepository {
           customer: customer,
           items: items,
           payments: paymentsBySale[s.id] ?? const [],
+          installments: installmentsBySale[s.id] ?? const [],
         ),
       );
     }
@@ -130,6 +139,7 @@ class SalesRepository {
     required int shippingFeeCents,
     required bool isInstallment,
     DateTime? nextPaymentDate,
+    List<InstallmentPlanInput>? installmentPlan,
     String? initialPaymentMethod,
     int initialPaymentCents = 0,
     String? initialReceiptImagePath,
@@ -205,8 +215,54 @@ class SalesRepository {
       }
     }
 
+    // Validar plan de diferidos (hasta máximo 6 cuotas cuya suma == total venta)
+    final normalizedPlan = (isInstallment &&
+            installmentPlan != null &&
+            installmentPlan.isNotEmpty)
+        ? installmentPlan
+        : null;
+
+    if (normalizedPlan != null) {
+      if (normalizedPlan.length > AppConstants.maxInstallments) {
+        throw ArgumentError(
+          'Puedes agregar hasta un máximo de ${AppConstants.maxInstallments} diferidos.',
+        );
+      }
+      for (var i = 0; i < normalizedPlan.length; i++) {
+        if (normalizedPlan[i].amountCents <= 0) {
+          throw ArgumentError(
+            'El monto del diferido #${i + 1} debe ser mayor a \$0.00.',
+          );
+        }
+      }
+      final sumPlanCents =
+          normalizedPlan.fold<int>(0, (s, item) => s + item.amountCents);
+      if (sumPlanCents != grandTotalCents) {
+        throw ArgumentError(
+          'La suma de todos los diferidos (\$${(sumPlanCents / 100).toStringAsFixed(2)}) '
+          'debe ser igual al total de la venta (\$${(grandTotalCents / 100).toStringAsFixed(2)}).',
+        );
+      }
+    }
+
     final balanceDueCents = grandTotalCents - initialPaymentCents;
-    if (isInstallment && balanceDueCents > 0 && nextPaymentDate == null) {
+    DateTime? effectiveNextPaymentDate = nextPaymentDate;
+    if (normalizedPlan != null && balanceDueCents > 0) {
+      // Determinar cuál cuota queda pendiente tras el abono inicial (si hubo)
+      var remainingInitial = initialPaymentCents;
+      DateTime? firstUnpaidDue;
+      for (final item in normalizedPlan) {
+        if (remainingInitial >= item.amountCents) {
+          remainingInitial -= item.amountCents;
+        } else {
+          firstUnpaidDue = item.dueDate;
+          break;
+        }
+      }
+      effectiveNextPaymentDate = firstUnpaidDue ?? normalizedPlan.first.dueDate;
+    }
+
+    if (isInstallment && balanceDueCents > 0 && effectiveNextPaymentDate == null) {
       throw ArgumentError(
         'En ventas con abonos parciales debes indicar la fecha de cobro.',
       );
@@ -247,6 +303,10 @@ class SalesRepository {
         }
         await (_db.delete(
           _db.saleItems,
+        )..where((t) => t.saleId.equals(editingSaleId)))
+            .go();
+        await (_db.delete(
+          _db.saleInstallments,
         )..where((t) => t.saleId.equals(editingSaleId)))
             .go();
       }
@@ -291,7 +351,9 @@ class SalesRepository {
                 deliveryStatus: const Value(DeliveryStatus.porEntregar),
                 isInstallment: Value(isInstallment),
                 nextPaymentDate: Value(
-                  nextPaymentDate?.toUtc().toIso8601String(),
+                  balanceDueCents > 0
+                      ? effectiveNextPaymentDate?.toUtc().toIso8601String()
+                      : null,
                 ),
                 paymentMethodSummary: Value(paymentSummary),
                 orderDiscountType: Value(orderDiscountType),
@@ -317,7 +379,11 @@ class SalesRepository {
             customerId: Value(customerId),
             status: Value(status),
             isInstallment: Value(isInstallment),
-            nextPaymentDate: Value(nextPaymentDate?.toUtc().toIso8601String()),
+            nextPaymentDate: Value(
+              balanceDueCents > 0
+                  ? effectiveNextPaymentDate?.toUtc().toIso8601String()
+                  : null,
+            ),
             paymentMethodSummary: Value(paymentSummary),
             orderDiscountType: Value(orderDiscountType),
             orderDiscountValue: Value(orderDiscountValue),
@@ -382,11 +448,40 @@ class SalesRepository {
             );
       }
 
+      // Registrar cronograma de diferidos comprometidos (1..6 cuotas)
+      if (normalizedPlan != null) {
+        var remainingInitial = initialPaymentCents;
+        for (var i = 0; i < normalizedPlan.length; i++) {
+          final planItem = normalizedPlan[i];
+          final applied = remainingInitial.clamp(0, planItem.amountCents);
+          remainingInitial -= applied;
+          final isPaid = applied >= planItem.amountCents;
+          await _db.into(_db.saleInstallments).insert(
+                SaleInstallmentsCompanion.insert(
+                  uuid: _uuid.v4(),
+                  saleId: targetSaleId,
+                  installmentNumber: i + 1,
+                  dueDate: planItem.dueDate.toUtc().toIso8601String(),
+                  amountCents: planItem.amountCents,
+                  paidCents: Value(applied),
+                  status: Value(
+                    isPaid
+                        ? InstallmentStatus.pagado
+                        : InstallmentStatus.pendiente,
+                  ),
+                  paidAt: Value(isPaid ? now : null),
+                  createdAt: now,
+                  updatedAt: now,
+                ),
+              );
+        }
+      }
+
       return targetSaleId;
     });
 
     // Programar o cancelar notificación local de cobro
-    if (isInstallment && balanceDueCents > 0 && nextPaymentDate != null) {
+    if (isInstallment && balanceDueCents > 0 && effectiveNextPaymentDate != null) {
       final customer = await (_db.select(
         _db.customers,
       )..where((t) => t.id.equals(customerId)))
@@ -399,7 +494,7 @@ class SalesRepository {
         saleId: saleId,
         customerName: customer.name,
         balanceDueCents: balanceDueCents,
-        dueDate: nextPaymentDate,
+        dueDate: effectiveNextPaymentDate,
         reminderHour: cfg?.reminderHour ?? AppConstants.defaultReminderHour,
       );
     } else {
@@ -440,6 +535,7 @@ class SalesRepository {
     late int newBalance;
     late int customerId;
     late bool isInstallment;
+    DateTime? resolvedNextDueDate = nextPaymentDate;
 
     await _db.transaction(() async {
       final sale = await (_db.select(
@@ -465,7 +561,15 @@ class SalesRepository {
       customerId = sale.customerId;
       isInstallment = sale.isInstallment;
 
-      if (isInstallment && newBalance > 0 && nextPaymentDate == null) {
+      final existingInstallments = await (_db.select(_db.saleInstallments)
+            ..where((t) => t.saleId.equals(saleId))
+            ..orderBy([(t) => OrderingTerm.asc(t.installmentNumber)]))
+          .get();
+
+      if (isInstallment &&
+          newBalance > 0 &&
+          resolvedNextDueDate == null &&
+          existingInstallments.isEmpty) {
         throw ArgumentError(
           'Indica la próxima fecha de cobro mientras exista saldo pendiente.',
         );
@@ -485,6 +589,44 @@ class SalesRepository {
               updatedAt: now,
             ),
           );
+
+      // Aplicar el monto cobrado sobre el cronograma de diferidos (si existe)
+      if (existingInstallments.isNotEmpty) {
+        var remainingToApply = amountCents;
+        DateTime? nextPendingFromPlan;
+        for (final inst in existingInstallments) {
+          if (inst.status == InstallmentStatus.pagado) continue;
+          final pendingInInst =
+              (inst.amountCents - inst.paidCents).clamp(0, inst.amountCents);
+          final applied = remainingToApply.clamp(0, pendingInInst);
+          remainingToApply -= applied;
+          final newPaid = inst.paidCents + applied;
+          final isInstPaid = newPaid >= inst.amountCents;
+
+          if (applied > 0) {
+            await (_db.update(_db.saleInstallments)
+                  ..where((t) => t.id.equals(inst.id)))
+                .write(
+              SaleInstallmentsCompanion(
+                paidCents: Value(newPaid),
+                status: Value(
+                  isInstPaid
+                      ? InstallmentStatus.pagado
+                      : InstallmentStatus.pendiente,
+                ),
+                paidAt: Value(isInstPaid ? now : null),
+                updatedAt: Value(now),
+              ),
+            );
+          }
+          if (!isInstPaid && nextPendingFromPlan == null) {
+            nextPendingFromPlan = DateTime.tryParse(inst.dueDate)?.toLocal();
+          }
+        }
+        if (nextPendingFromPlan != null) {
+          resolvedNextDueDate = nextPendingFromPlan;
+        }
+      }
 
       final allPays = await (_db.select(_db.salePayments)
             ..where((t) => t.saleId.equals(saleId) & t.isDeleted.equals(false)))
@@ -509,7 +651,7 @@ class SalesRepository {
           nextPaymentDate: Value(
             isComplete
                 ? null
-                : (nextPaymentDate?.toUtc().toIso8601String() ??
+                : (resolvedNextDueDate?.toUtc().toIso8601String() ??
                     sale.nextPaymentDate),
           ),
           confirmedAt: Value(isComplete ? now : sale.confirmedAt),
@@ -527,7 +669,7 @@ class SalesRepository {
       for (final pid in items.map((i) => i.purchaseId).toSet()) {
         await _inventoryRepo.syncPurchaseCompletionStatus(pid);
       }
-    } else if (isInstallment && nextPaymentDate != null) {
+    } else if (isInstallment && resolvedNextDueDate != null) {
       final customer = await (_db.select(
         _db.customers,
       )..where((t) => t.id.equals(customerId)))
@@ -540,7 +682,7 @@ class SalesRepository {
         saleId: saleId,
         customerName: customer.name,
         balanceDueCents: newBalance,
-        dueDate: nextPaymentDate,
+        dueDate: resolvedNextDueDate!,
         reminderHour: cfg?.reminderHour ?? AppConstants.defaultReminderHour,
       );
     }

@@ -1,9 +1,10 @@
 /// Constantes de dominio y valores válidos para columnas CHECK en SQLite.
 abstract final class AppConstants {
   static const String appName = 'Compra Clara';
-  static const String appVersion = '1.1.0';
-  static const String appBuildNumber = '2';
+  static const String appVersion = '1.2.0';
+  static const String appBuildNumber = '3';
   static const String appFullVersion = 'v$appVersion (Build $appBuildNumber)';
+  static const int maxInstallments = 6;
   static const String defaultCurrencyCode = 'USD';
   static const String defaultCurrencySymbol = r'$';
   static const String defaultCountryName = 'Ecuador';
@@ -103,4 +104,10 @@ abstract final class MessageTemplateKey {
   static const String salePartialConfirm = 'SALE_PARTIAL_CONFIRM';
   static const String saleEffective = 'SALE_EFFECTIVE';
   static const String paymentReminder = 'PAYMENT_REMINDER';
+  static const String installmentCommitment = 'INSTALLMENT_COMMITMENT';
+}
+
+abstract final class InstallmentStatus {
+  static const String pendiente = 'PENDIENTE';
+  static const String pagado = 'PAGADO';
 }

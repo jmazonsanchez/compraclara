@@ -21,12 +21,27 @@ Future<bool?> showProductFormDialog(
   required int defaultCategoryId,
   ProductRow? existing,
 }) {
+  final isCompact = MediaQuery.sizeOf(context).width < 600;
+  if (isCompact) {
+    return Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        fullscreenDialog: true,
+        builder: (_) => _ProductFormDialog(
+          purchaseId: purchaseId,
+          defaultCategoryId: defaultCategoryId,
+          existing: existing,
+          fullScreen: true,
+        ),
+      ),
+    );
+  }
   return showDialog<bool>(
     context: context,
     builder: (_) => _ProductFormDialog(
       purchaseId: purchaseId,
       defaultCategoryId: defaultCategoryId,
       existing: existing,
+      fullScreen: false,
     ),
   );
 }
@@ -45,11 +60,13 @@ class _ProductFormDialog extends ConsumerStatefulWidget {
   const _ProductFormDialog({
     required this.purchaseId,
     required this.defaultCategoryId,
+    required this.fullScreen,
     this.existing,
   });
 
   final int purchaseId;
   final int defaultCategoryId;
+  final bool fullScreen;
   final ProductRow? existing;
 
   @override
@@ -305,18 +322,145 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
     final categories =
         ref.watch(activeCategoriesProvider).asData?.value ?? const [];
     final scheme = Theme.of(context).colorScheme;
+    final titleText = widget.existing == null
+        ? (_savedCountInBatch > 0
+            ? 'Nuevo Producto (+$_savedCountInBatch)'
+            : 'Nuevo Producto')
+        : 'Editar Producto';
 
-    return AlertDialog(
-      title: Text(
-        widget.existing == null
-            ? (_savedCountInBatch > 0
-                ? 'Nuevo Producto (+$_savedCountInBatch guardados)'
-                : 'Nuevo Producto')
-            : 'Editar Producto',
+    final categoryField = DropdownButtonFormField<int>(
+      initialValue: categories.any((c) => c.id == _categoryId)
+          ? _categoryId
+          : (categories.isNotEmpty ? categories.first.id : null),
+      isExpanded: true,
+      decoration: const InputDecoration(
+        labelText: 'Categoría *',
+        contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       ),
-      content: SizedBox(
-        width: 520,
-        child: SingleChildScrollView(
+      items: [
+        for (final c in categories)
+          DropdownMenuItem(
+            value: c.id,
+            child: Text(c.name, overflow: TextOverflow.ellipsis),
+          ),
+      ],
+      onChanged: (v) {
+        if (v != null) setState(() => _categoryId = v);
+      },
+    );
+
+    final genderField = DropdownButtonFormField<String>(
+      initialValue: _gender,
+      isExpanded: true,
+      decoration: const InputDecoration(
+        labelText: 'Género',
+        contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      ),
+      items: const [
+        DropdownMenuItem(value: ProductGender.mujer, child: Text('Mujer')),
+        DropdownMenuItem(value: ProductGender.hombre, child: Text('Hombre')),
+        DropdownMenuItem(value: ProductGender.unisex, child: Text('Unisex')),
+      ],
+      onChanged: (v) {
+        if (v != null) setState(() => _gender = v);
+      },
+    );
+
+    final qtyField = TextFormField(
+      controller: _qtyCtrl,
+      keyboardType: TextInputType.number,
+      decoration: const InputDecoration(
+        labelText: 'Cantidad *',
+        hintText: '1',
+        contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      ),
+      validator: (v) {
+        final n = int.tryParse(v?.trim() ?? '');
+        if (n == null || n <= 0) return 'Mayor a 0';
+        return null;
+      },
+    );
+
+    final costField = TextFormField(
+      controller: _costCtrl,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      decoration: const InputDecoration(
+        labelText: 'Costo (USD) *',
+        hintText: '0.00',
+        prefixText: '\$ ',
+        contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      ),
+      validator: (v) {
+        final c = CurrencyFormatter.parseToCents(v ?? '');
+        if (c == null || c < 0) return 'Monto inválido';
+        return null;
+      },
+    );
+
+    final saleField = TextFormField(
+      controller: _saleCtrl,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      decoration: const InputDecoration(
+        labelText: 'Precio Venta *',
+        hintText: '0.00',
+        prefixText: '\$ ',
+        contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      ),
+      validator: (v) {
+        final c = CurrencyFormatter.parseToCents(v ?? '');
+        if (c == null || c < 0) return 'Monto inválido';
+        return null;
+      },
+    );
+
+    final sizeField = TextFormField(
+      controller: _sizeCtrl,
+      textCapitalization: TextCapitalization.characters,
+      decoration: const InputDecoration(
+        labelText: 'Talla',
+        hintText: 'Ej. S, M, L, 38',
+        contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      ),
+    );
+
+    final colorField = TextFormField(
+      controller: _colorCtrl,
+      textCapitalization: TextCapitalization.sentences,
+      decoration: const InputDecoration(
+        labelText: 'Color',
+        hintText: 'Ej. Negro, Rosa',
+        contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      ),
+    );
+
+    final skuField = TextFormField(
+      controller: _skuCtrl,
+      decoration: const InputDecoration(
+        labelText: 'SKU / Código',
+        hintText: 'Opcional',
+        contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      ),
+    );
+
+    final brandField = TextFormField(
+      controller: _brandCtrl,
+      textCapitalization: TextCapitalization.words,
+      decoration: const InputDecoration(
+        labelText: 'Marca (opcional)',
+        contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      ),
+    );
+
+    final formContent = LayoutBuilder(
+      builder: (context, constraints) {
+        final isNarrow = constraints.maxWidth < 480;
+        return SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            widget.fullScreen ? 16 : 20,
+            12,
+            widget.fullScreen ? 16 : 20,
+            24,
+          ),
           child: Form(
             key: _formKey,
             child: Column(
@@ -338,7 +482,7 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                     ),
                     if (_photos.length > 1)
                       Text(
-                        'Toca una para portada',
+                        'Toca para portada',
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
                               color: scheme.onSurfaceVariant,
                             ),
@@ -347,19 +491,20 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                 ),
                 const SizedBox(height: 8),
                 SizedBox(
-                  height: 84,
+                  height: 92,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
-                    itemCount: _photos.length + (_photos.length < _maxPhotos ? 1 : 0),
-                    separatorBuilder: (_, _) => const SizedBox(width: 8),
+                    itemCount:
+                        _photos.length + (_photos.length < _maxPhotos ? 1 : 0),
+                    separatorBuilder: (_, _) => const SizedBox(width: 10),
                     itemBuilder: (context, idx) {
                       if (idx == 0 && _photos.length < _maxPhotos) {
                         return InkWell(
                           onTap: _pickPhotos,
                           borderRadius: BorderRadius.circular(14),
                           child: Container(
-                            width: 80,
-                            height: 80,
+                            width: 88,
+                            height: 88,
                             decoration: BoxDecoration(
                               color: scheme.surfaceContainer,
                               borderRadius: BorderRadius.circular(14),
@@ -371,9 +516,9 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                                 Icon(
                                   Icons.add_photo_alternate_outlined,
                                   color: scheme.primary,
-                                  size: 24,
+                                  size: 26,
                                 ),
-                                const SizedBox(height: 3),
+                                const SizedBox(height: 4),
                                 Text(
                                   _photos.isEmpty ? 'Agregar' : '+ Fotos',
                                   style: Theme.of(context)
@@ -404,8 +549,8 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                                 : () => _makePrimaryPhoto(photoIdx),
                             borderRadius: BorderRadius.circular(14),
                             child: Container(
-                              width: 80,
-                              height: 80,
+                              width: 88,
+                              height: 88,
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(14),
                                 border: Border.all(
@@ -430,8 +575,8 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                               bottom: 4,
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 5,
-                                  vertical: 1.5,
+                                  horizontal: 6,
+                                  vertical: 2,
                                 ),
                                 decoration: BoxDecoration(
                                   color: scheme.primary,
@@ -441,7 +586,7 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                                   'Portada',
                                   style: TextStyle(
                                     color: scheme.onPrimary,
-                                    fontSize: 9.5,
+                                    fontSize: 10,
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
@@ -454,15 +599,15 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                               onTap: () => _removePhotoAt(photoIdx),
                               borderRadius: BorderRadius.circular(999),
                               child: Container(
-                                width: 22,
-                                height: 22,
+                                width: 24,
+                                height: 24,
                                 decoration: BoxDecoration(
-                                  color: scheme.surface.withValues(alpha: 0.9),
+                                  color: scheme.surface.withValues(alpha: 0.92),
                                   shape: BoxShape.circle,
                                 ),
                                 child: Icon(
                                   Icons.close_rounded,
-                                  size: 14,
+                                  size: 15,
                                   color: scheme.error,
                                 ),
                               ),
@@ -473,153 +618,95 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                     },
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
                 TextFormField(
                   controller: _nameCtrl,
                   textCapitalization: TextCapitalization.sentences,
                   decoration: const InputDecoration(
                     labelText: 'Nombre del producto *',
-                    hintText: 'Ej. Blusa Satinada',
+                    hintText: 'Ej. Blusa Satinada Manga Larga',
+                    contentPadding:
+                        EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                   ),
                   validator: (v) =>
                       (v == null || v.trim().isEmpty) ? 'Requerido' : null,
                 ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: DropdownButtonFormField<int>(
-                        initialValue: categories.any((c) => c.id == _categoryId)
-                            ? _categoryId
-                            : (categories.isNotEmpty
-                                ? categories.first.id
-                                : null),
-                        isExpanded: true,
-                        decoration:
-                            const InputDecoration(labelText: 'Categoría'),
-                        items: [
-                          for (final c in categories)
-                            DropdownMenuItem(value: c.id, child: Text(c.name)),
-                        ],
-                        onChanged: (v) {
-                          if (v != null) setState(() => _categoryId = v);
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: DropdownButtonFormField<String>(
-                        initialValue: _gender,
-                        isExpanded: true,
-                        decoration: const InputDecoration(labelText: 'Género'),
-                        items: const [
-                          DropdownMenuItem(
-                            value: ProductGender.mujer,
-                            child: Text('Mujer'),
-                          ),
-                          DropdownMenuItem(
-                            value: ProductGender.hombre,
-                            child: Text('Hombre'),
-                          ),
-                          DropdownMenuItem(
-                            value: ProductGender.unisex,
-                            child: Text('Unisex'),
-                          ),
-                        ],
-                        onChanged: (v) {
-                          if (v != null) setState(() => _gender = v);
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    SizedBox(
-                      width: 84,
-                      child: TextFormField(
-                        controller: _qtyCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'Cant. *'),
-                        validator: (v) {
-                          final n = int.tryParse(v?.trim() ?? '');
-                          if (n == null || n <= 0) return '> 0';
-                          return null;
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _costCtrl,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        decoration: const InputDecoration(
-                          labelText: 'Costo \$ *',
-                          hintText: '0.00',
-                        ),
-                        validator: (v) {
-                          final c = CurrencyFormatter.parseToCents(v ?? '');
-                          if (c == null || c < 0) return 'Inválido';
-                          return null;
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _saleCtrl,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        decoration: const InputDecoration(
-                          labelText: 'Venta \$ *',
-                          hintText: '0.00',
-                        ),
-                        validator: (v) {
-                          final c = CurrencyFormatter.parseToCents(v ?? '');
-                          if (c == null || c < 0) return 'Inválido';
-                          return null;
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _sizeCtrl,
-                        decoration: const InputDecoration(labelText: 'Talla'),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _colorCtrl,
-                        decoration: const InputDecoration(labelText: 'Color'),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _skuCtrl,
-                        decoration: const InputDecoration(labelText: 'SKU'),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                TextFormField(
-                  controller: _brandCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Marca (opcional)',
+                const SizedBox(height: 14),
+                if (isNarrow) ...[
+                  // Diseño amplio para móvil: máx. 2 campos cómodos por fila
+                  categoryField,
+                  const SizedBox(height: 14),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: genderField),
+                      const SizedBox(width: 12),
+                      Expanded(child: qtyField),
+                    ],
                   ),
-                ),
-                const SizedBox(height: 8),
+                  const SizedBox(height: 14),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: costField),
+                      const SizedBox(width: 12),
+                      Expanded(child: saleField),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: sizeField),
+                      const SizedBox(width: 12),
+                      Expanded(child: colorField),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: skuField),
+                      const SizedBox(width: 12),
+                      Expanded(child: brandField),
+                    ],
+                  ),
+                ] else ...[
+                  // Diseño amplio para tablet/escritorio
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: categoryField),
+                      const SizedBox(width: 12),
+                      Expanded(child: genderField),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(width: 110, child: qtyField),
+                      const SizedBox(width: 12),
+                      Expanded(child: costField),
+                      const SizedBox(width: 12),
+                      Expanded(child: saleField),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: sizeField),
+                      const SizedBox(width: 12),
+                      Expanded(child: colorField),
+                      const SizedBox(width: 12),
+                      Expanded(child: skuField),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  brandField,
+                ],
+                const SizedBox(height: 10),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Visible en Catálogo de disponibles'),
@@ -629,35 +716,125 @@ class _ProductFormDialogState extends ConsumerState<_ProductFormDialog> {
                   value: _isPublicCatalog,
                   onChanged: (v) => setState(() => _isPublicCatalog = v),
                 ),
+                const SizedBox(height: 6),
                 TextFormField(
                   controller: _notesCtrl,
-                  maxLines: 2,
+                  maxLines: 3,
+                  minLines: 2,
                   decoration: const InputDecoration(
                     labelText: 'Notas (opcional)',
+                    alignLabelWithHint: true,
+                    contentPadding:
+                        EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                   ),
                 ),
               ],
             ),
           ),
+        );
+      },
+    );
+
+    final bottomBar = Container(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        border: Border(
+          top: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.4)),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: _saving
-              ? null
-              : () => Navigator.of(context).pop(_savedCountInBatch > 0),
-          child: const Text('Cerrar'),
+      child: SafeArea(
+        top: false,
+        child: Row(
+          children: [
+            if (widget.existing == null) ...[
+              Expanded(
+                child: FilledButton.tonal(
+                  onPressed: _saving ? null : () => _save(keepAdding: true),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  child: const Text(
+                    'Guardar y otro',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+            ],
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: _saving ? null : () => _save(keepAdding: false),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                icon: const Icon(Icons.check_rounded, size: 20),
+                label: Text(_saving ? 'Guardando...' : 'Guardar'),
+              ),
+            ),
+          ],
         ),
-        if (widget.existing == null)
-          FilledButton.tonal(
-            onPressed: _saving ? null : () => _save(keepAdding: true),
-            child: const Text('Guardar y agregar otro'),
+      ),
+    );
+
+    if (widget.fullScreen) {
+      return Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            tooltip: 'Cerrar',
+            onPressed: _saving
+                ? null
+                : () => Navigator.of(context).pop(_savedCountInBatch > 0),
+            icon: const Icon(Icons.close_rounded),
           ),
-        FilledButton(
-          onPressed: _saving ? null : () => _save(keepAdding: false),
-          child: Text(_saving ? 'Guardando...' : 'Guardar'),
+          title: Text(titleText),
         ),
-      ],
+        body: Column(
+          children: [
+            Expanded(child: formContent),
+            bottomBar,
+          ],
+        ),
+      );
+    }
+
+    return Dialog(
+      insetPadding: const EdgeInsets.all(24),
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 600, maxHeight: 740),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      titleText,
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Cerrar',
+                    onPressed: _saving
+                        ? null
+                        : () =>
+                            Navigator.of(context).pop(_savedCountInBatch > 0),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            Flexible(child: formContent),
+            bottomBar,
+          ],
+        ),
+      ),
     );
   }
 }

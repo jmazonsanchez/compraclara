@@ -51,6 +51,22 @@ jobs:
       - name: Accept Android SDK licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
 
+      - name: Configure persistent Android Release signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 --decode > android/app/release-keystore.jks
+            printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=release-keystore.jks\n' \
+              "$STORE_PASS" "$KEY_PASS" "$KEY_ALIAS" > android/key.properties
+            echo "Release signing configured cleanly."
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 secret not set; falling back to debug signing."
+          fi
+
       - name: Install dependencies
         run: flutter pub get
 
@@ -62,6 +78,10 @@ jobs:
 
       - name: Build single clean release APK (universal)
         run: flutter build apk --release
+
+      - name: Cleanup signing secrets from runner workspace
+        if: always()
+        run: rm -f android/app/release-keystore.jks android/key.properties
 
       - name: Rename single APK file
         id: apk
@@ -81,8 +101,8 @@ jobs:
           body: |
             ### Compra Clara `v${{ steps.app_version.outputs.name }}` (Build `${{ steps.app_version.outputs.build }}`)
 
-            Descarga directa del archivo **`.apk`** listo para instalar en Android (sin `.zip` ni datos de prueba):
-            - **`${{ steps.apk.outputs.name }}`** (APK universal compatible con dispositivos Android modernos).
+            Descarga directa del archivo **`.apk`** firmado con llave Release estable (permite actualizar encima sin desinstalar ni perder datos):
+            - **`${{ steps.apk.outputs.name }}`** (APK universal limpio, sin `.zip` ni datos de prueba).
           files: ${{ steps.apk.outputs.path }}
           make_latest: true
           overwrite_files: true

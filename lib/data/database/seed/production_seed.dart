@@ -105,12 +105,32 @@ abstract final class ProductionSeed {
             templateKey: MessageTemplateKey.paymentReminder,
             title: 'Recordatorio de Cobro de Abono',
             body: 'Hola {cliente} 👋, te saludamos de *{negocio}*.\n'
-                'Te recordamos amablemente que hoy ({fecha_cobro}) corresponde tu abono pendiente.\n\n'
-                'Total pedido: {total}\n'
-                'Abonado: {abonado}\n'
+                'Te recordamos amablemente tu compromiso de pago ({numero_cuota}):\n\n'
+                '📅 Fecha comprometida: *{fecha_compromiso}*\n'
+                '💵 Monto a cancelar: *{monto_compromiso}*\n\n'
+                'Total del pedido: {total}\n'
+                'Abonado hasta hoy: {abonado}\n'
                 '*Saldo pendiente: {saldo}*\n\n'
-                '{datos_bancarios}\n'
+                'Puedes cancelar en *Efectivo* o mediante *Transferencia bancaria*:\n'
+                '{datos_bancarios}\n\n'
                 'Quedamos atentos, ¡muchas gracias! 🌷',
+            updatedAt: now,
+          ),
+          MessageTemplatesCompanion.insert(
+            templateKey: MessageTemplateKey.installmentCommitment,
+            title: 'Compromiso de Pago / Diferidos',
+            body: 'Hola {cliente} 👋, ¡gracias por tu compra en *{negocio}*!\n\n'
+                '*Detalle de tu compra:*\n'
+                '{detalle}\n'
+                '*Total a cancelar: {total}*\n\n'
+                '📅 *Cronograma de abonos comprometidos:*\n'
+                '{cronograma_diferidos}\n\n'
+                '📌 *Pago comprometido ({numero_cuota}):*\n'
+                '• Fecha: *{fecha_compromiso}*\n'
+                '• Monto a cancelar: *{monto_compromiso}*\n\n'
+                'Puedes cancelar en *Efectivo* o mediante *Transferencia bancaria*:\n'
+                '{datos_bancarios}\n\n'
+                'Si realizas transferencia, envíanos tu comprobante por este medio ✨',
             updatedAt: now,
           ),
         ];
@@ -148,6 +168,63 @@ abstract final class ProductionSeed {
               updatedAt: Value(now),
             ),
           );
+        }
+
+        // Actualiza PAYMENT_REMINDER si aún tiene el texto original sin monto comprometido.
+        final oldReminder = existingTemplates
+            .where(
+              (t) =>
+                  t.templateKey == MessageTemplateKey.paymentReminder &&
+                  !t.body.contains('{monto_compromiso}'),
+            )
+            .firstOrNull;
+        if (oldReminder != null) {
+          await (db.update(db.messageTemplates)
+                ..where((t) => t.id.equals(oldReminder.id)))
+              .write(
+            MessageTemplatesCompanion(
+              body: const Value(
+                'Hola {cliente} 👋, te saludamos de *{negocio}*.\n'
+                'Te recordamos amablemente tu compromiso de pago ({numero_cuota}):\n\n'
+                '📅 Fecha comprometida: *{fecha_compromiso}*\n'
+                '💵 Monto a cancelar: *{monto_compromiso}*\n\n'
+                'Total del pedido: {total}\n'
+                'Abonado hasta hoy: {abonado}\n'
+                '*Saldo pendiente: {saldo}*\n\n'
+                'Puedes cancelar en *Efectivo* o mediante *Transferencia bancaria*:\n'
+                '{datos_bancarios}\n\n'
+                'Quedamos atentos, ¡muchas gracias! 🌷',
+              ),
+              updatedAt: Value(now),
+            ),
+          );
+        }
+
+        // Agrega la nueva plantilla de Compromiso de Diferidos si no existe aún en BDs migradas.
+        final hasCommitment = existingTemplates.any(
+          (t) => t.templateKey == MessageTemplateKey.installmentCommitment,
+        );
+        if (!hasCommitment) {
+          await db.into(db.messageTemplates).insert(
+                MessageTemplatesCompanion.insert(
+                  templateKey: MessageTemplateKey.installmentCommitment,
+                  title: 'Compromiso de Pago / Diferidos',
+                  body:
+                      'Hola {cliente} 👋, ¡gracias por tu compra en *{negocio}*!\n\n'
+                      '*Detalle de tu compra:*\n'
+                      '{detalle}\n'
+                      '*Total a cancelar: {total}*\n\n'
+                      '📅 *Cronograma de abonos comprometidos:*\n'
+                      '{cronograma_diferidos}\n\n'
+                      '📌 *Pago comprometido ({numero_cuota}):*\n'
+                      '• Fecha: *{fecha_compromiso}*\n'
+                      '• Monto a cancelar: *{monto_compromiso}*\n\n'
+                      'Puedes cancelar en *Efectivo* o mediante *Transferencia bancaria*:\n'
+                      '{datos_bancarios}\n\n'
+                      'Si realizas transferencia, envíanos tu comprobante por este medio ✨',
+                  updatedAt: now,
+                ),
+              );
         }
       }
     });

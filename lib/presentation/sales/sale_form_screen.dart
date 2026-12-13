@@ -33,6 +33,7 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
   final _picker = ImagePicker();
 
   final List<CartLineInput> _cart = [];
+  final List<_InstallmentDraft> _installments = [];
   int? _customerId;
   String _orderDiscountType = OrderDiscountType.none;
   bool _isInstallment = false;
@@ -60,6 +61,19 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
       _isInstallment = s.isInstallment;
       if (s.nextPaymentDate != null) {
         _nextPaymentDate = DateTime.tryParse(s.nextPaymentDate!)?.toLocal();
+      }
+      if (editing.installments.isNotEmpty) {
+        for (final inst in editing.installments) {
+          _installments.add(
+            _InstallmentDraft(
+              dueDate:
+                  DateTime.tryParse(inst.dueDate)?.toLocal() ?? DateTime.now(),
+              amountCtrl: TextEditingController(
+                text: (inst.amountCents / 100).toStringAsFixed(2),
+              ),
+            ),
+          );
+        }
       }
       _notesCtrl.text = s.notes ?? '';
       _hydrateEditingCart(editing);
@@ -103,7 +117,89 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
     _shippingCtrl.dispose();
     _initialPayCtrl.dispose();
     _notesCtrl.dispose();
+    for (final inst in _installments) {
+      inst.amountCtrl.dispose();
+    }
     super.dispose();
+  }
+
+  int get _installmentsSumCents => _installments.fold<int>(
+        0,
+        (sum, d) => sum + (CurrencyFormatter.parseToCents(d.amountCtrl.text) ?? 0),
+      );
+
+  int get _installmentsDiffCents => _grandTotalCents - _installmentsSumCents;
+
+  void _ensureDefaultInstallments() {
+    if (_installments.isNotEmpty) return;
+    final now = DateTime.now();
+    _installments.addAll([
+      _InstallmentDraft(
+        dueDate: DateTime(now.year, now.month, now.day).add(const Duration(days: 15)),
+        amountCtrl: TextEditingController(),
+      ),
+      _InstallmentDraft(
+        dueDate: DateTime(now.year, now.month, now.day).add(const Duration(days: 30)),
+        amountCtrl: TextEditingController(),
+      ),
+    ]);
+    _splitInstallmentsEqually();
+  }
+
+  void _splitInstallmentsEqually() {
+    if (_installments.isEmpty) return;
+    final count = _installments.length;
+    final total = _grandTotalCents;
+    final base = total ~/ count;
+    final remainder = total % count;
+    for (var i = 0; i < count; i++) {
+      final cents = base + (i < remainder ? 1 : 0);
+      _installments[i].amountCtrl.text = (cents / 100).toStringAsFixed(2);
+    }
+  }
+
+  void _addInstallmentRow() {
+    if (_installments.length >= AppConstants.maxInstallments) return;
+    setState(() {
+      final baseDate = _installments.isEmpty
+          ? DateTime.now()
+          : _installments.last.dueDate;
+      final remaining = _installmentsDiffCents > 0 ? _installmentsDiffCents : 0;
+      _installments.add(
+        _InstallmentDraft(
+          dueDate: baseDate.add(const Duration(days: 15)),
+          amountCtrl: TextEditingController(
+            text: remaining > 0 ? (remaining / 100).toStringAsFixed(2) : '',
+          ),
+        ),
+      );
+      if (remaining == 0 && _grandTotalCents > 0) {
+        _splitInstallmentsEqually();
+      }
+    });
+  }
+
+  void _removeInstallmentRow(int index) {
+    if (_installments.length <= 1) return;
+    setState(() {
+      _installments[index].amountCtrl.dispose();
+      _installments.removeAt(index);
+    });
+  }
+
+  Future<void> _pickInstallmentDate(int index) async {
+    final current = _installments[index].dueDate;
+    final today = DateTime.now();
+    final first = DateTime(today.year, today.month, today.day);
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: current.isBefore(first) ? first : current,
+      firstDate: first,
+      lastDate: DateTime(2035),
+    );
+    if (picked != null) {
+      setState(() => _installments[index].dueDate = picked);
+    }
   }
 
   bool get _allCartItemsAllowInstallments =>
@@ -316,17 +412,6 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
     setState(() => _receiptBytes = MediaStorageService.compressImageBytes(raw));
   }
 
-  Future<void> _pickNextPaymentDate() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate:
-          _nextPaymentDate ?? DateTime.now().add(const Duration(days: 7)),
-      firstDate: DateTime.now(),
-      lastDate: DateTime(2035),
-    );
-    if (picked != null) setState(() => _nextPaymentDate = picked);
-  }
-
   Future<void> _submit() async {
     if (_cart.isEmpty) {
       _showMsg('Agrega al menos un producto al carrito.');
@@ -335,6 +420,41 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
     if (_customerId == null) {
       _showMsg('Selecciona o crea un cliente para esta venta.');
       return;
+    }
+
+    List<InstallmentPlanInput>? installmentPlan;
+    if (_isInstallment) {
+      if (_installments.isEmpty ||
+          _installments.length > AppConstants.maxInstallments) {
+        _showMsg(
+          'Agrega entre 1 y ${AppConstants.maxInstallments} diferidos con su fecha y monto.',
+        );
+        return;
+      }
+      installmentPlan = <InstallmentPlanInput>[];
+      var sumPlan = 0;
+      for (var i = 0; i < _installments.length; i++) {
+        final cents =
+            CurrencyFormatter.parseToCents(_installments[i].amountCtrl.text);
+        if (cents == null || cents <= 0) {
+          _showMsg('Ingresa un monto mayor a \$0.00 en el diferido #${i + 1}.');
+          return;
+        }
+        sumPlan += cents;
+        installmentPlan.add(
+          InstallmentPlanInput(
+            dueDate: _installments[i].dueDate,
+            amountCents: cents,
+          ),
+        );
+      }
+      if (sumPlan != _grandTotalCents) {
+        _showMsg(
+          'La suma de todos los diferidos (${CurrencyFormatter.formatCents(sumPlan)}) '
+          'debe ser exactamente igual al total de la venta (${CurrencyFormatter.formatCents(_grandTotalCents)}).',
+        );
+        return;
+      }
     }
 
     int payCents = 0;
@@ -352,13 +472,6 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
       } else {
         payCents = _grandTotalCents;
       }
-    }
-
-    if (_isInstallment &&
-        payCents < _grandTotalCents &&
-        _nextPaymentDate == null) {
-      _showMsg('En abonos parciales debes seleccionar la fecha de cobro.');
-      return;
     }
 
     if (payCents > 0 &&
@@ -391,7 +504,8 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
             orderDiscountValue: orderDiscVal,
             shippingFeeCents: _shippingFeeCents,
             isInstallment: _isInstallment,
-            nextPaymentDate: _nextPaymentDate,
+            nextPaymentDate: installmentPlan?.first.dueDate ?? _nextPaymentDate,
+            installmentPlan: installmentPlan,
             initialPaymentMethod: payCents > 0 ? _paymentMethod : null,
             initialPaymentCents: payCents,
             initialReceiptImagePath: receiptPath,
@@ -806,27 +920,164 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
               children: [
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Pago por partes / Abonos'),
+                  title: const Text('Pago por partes / Diferidos'),
                   subtitle: Text(
                     _cart.isEmpty
                         ? 'Agrega productos para verificar si el stock permite abonos'
                         : (_allCartItemsAllowInstallments
-                            ? 'Habilitado · Solicitará fecha de cobro para recordatorio'
+                            ? 'Habilitado · Programa hasta ${AppConstants.maxInstallments} diferidos (fecha y monto exacto)'
                             : 'No disponible: al menos un producto pertenece a un stock sin abonos'),
                   ),
                   value: _isInstallment,
                   onChanged: _allCartItemsAllowInstallments
-                      ? (v) => setState(() => _isInstallment = v)
+                      ? (v) => setState(() {
+                            _isInstallment = v;
+                            if (v) _ensureDefaultInstallments();
+                          })
                       : null,
                 ),
                 if (_isInstallment) ...[
-                  OutlinedButton.icon(
-                    onPressed: _pickNextPaymentDate,
-                    icon: const Icon(Icons.event_available_outlined),
-                    label: Text(
-                      _nextPaymentDate == null
-                          ? 'Seleccionar fecha de cobro *'
-                          : 'Fecha de cobro: ${DateFormatter.formatDate(_nextPaymentDate!)}',
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Cronograma de diferidos (${_installments.length}/${AppConstants.maxInstallments})',
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleSmall
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      TextButton.icon(
+                        onPressed: _grandTotalCents > 0
+                            ? () => setState(_splitInstallmentsEqually)
+                            : null,
+                        icon: const Icon(Icons.balance_outlined, size: 17),
+                        label: const Text('Dividir igual'),
+                      ),
+                      const SizedBox(width: 4),
+                      FilledButton.tonalIcon(
+                        onPressed:
+                            _installments.length < AppConstants.maxInstallments
+                                ? _addInstallmentRow
+                                : null,
+                        icon: const Icon(Icons.add_rounded, size: 18),
+                        label: const Text('Diferido'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  for (var i = 0; i < _installments.length; i++)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 28,
+                            height: 28,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: scheme.primaryContainer,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              '${i + 1}',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                color: scheme.onPrimaryContainer,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            flex: 5,
+                            child: OutlinedButton.icon(
+                              onPressed: () => _pickInstallmentDate(i),
+                              icon: const Icon(
+                                Icons.calendar_today_outlined,
+                                size: 16,
+                              ),
+                              label: Text(
+                                DateFormatter.formatDate(
+                                  _installments[i].dueDate,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            flex: 4,
+                            child: TextField(
+                              controller: _installments[i].amountCtrl,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                decimal: true,
+                              ),
+                              decoration: const InputDecoration(
+                                labelText: 'Monto \$',
+                                isDense: true,
+                              ),
+                              onChanged: (_) => setState(() {}),
+                            ),
+                          ),
+                          if (_installments.length > 1)
+                            IconButton(
+                              tooltip: 'Quitar diferido',
+                              onPressed: () => _removeInstallmentRow(i),
+                              icon: Icon(
+                                Icons.delete_outline_rounded,
+                                size: 20,
+                                color: scheme.error,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _installmentsDiffCents == 0 && _grandTotalCents > 0
+                          ? scheme.tertiaryContainer.withValues(alpha: 0.7)
+                          : scheme.errorContainer.withValues(alpha: 0.75),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          _installmentsDiffCents == 0 && _grandTotalCents > 0
+                              ? Icons.check_circle_outline_rounded
+                              : Icons.error_outline_rounded,
+                          size: 18,
+                          color: _installmentsDiffCents == 0 &&
+                                  _grandTotalCents > 0
+                              ? scheme.onTertiaryContainer
+                              : scheme.onErrorContainer,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _installmentsDiffCents == 0 && _grandTotalCents > 0
+                                ? 'Cuadra exacto: ${CurrencyFormatter.formatCents(_installmentsSumCents)} de ${CurrencyFormatter.formatCents(_grandTotalCents)}'
+                                : _installmentsDiffCents > 0
+                                    ? 'Faltan ${CurrencyFormatter.formatCents(_installmentsDiffCents)} para completar el total (${CurrencyFormatter.formatCents(_grandTotalCents)})'
+                                    : 'Sobran ${CurrencyFormatter.formatCents(_installmentsDiffCents.abs())} respecto al total (${CurrencyFormatter.formatCents(_grandTotalCents)})',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: _installmentsDiffCents == 0 &&
+                                      _grandTotalCents > 0
+                                  ? scheme.onTertiaryContainer
+                                  : scheme.onErrorContainer,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -842,8 +1093,15 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
                     'Si queda apagado, se guarda como PENDIENTE reservando stock',
                   ),
                   value: _registerImmediatePayment,
-                  onChanged: (v) =>
-                      setState(() => _registerImmediatePayment = v),
+                  onChanged: (v) => setState(() {
+                    _registerImmediatePayment = v;
+                    if (v &&
+                        _isInstallment &&
+                        _initialPayCtrl.text.trim().isEmpty &&
+                        _installments.isNotEmpty) {
+                      _initialPayCtrl.text = _installments.first.amountCtrl.text;
+                    }
+                  }),
                 ),
                 if (_registerImmediatePayment) ...[
                   if (_isInstallment) ...[
@@ -983,6 +1241,16 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
       ),
     );
   }
+}
+
+class _InstallmentDraft {
+  _InstallmentDraft({
+    required this.dueDate,
+    required this.amountCtrl,
+  });
+
+  DateTime dueDate;
+  final TextEditingController amountCtrl;
 }
 
 class _BreakdownRow extends StatelessWidget {

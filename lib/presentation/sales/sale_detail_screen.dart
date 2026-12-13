@@ -32,15 +32,21 @@ class SaleDetailView extends ConsumerStatefulWidget {
 class _SaleDetailViewState extends ConsumerState<SaleDetailView> {
   final _picker = ImagePicker();
 
-  Future<void> _openRegisterPaymentDialog(SaleWithDetails detail) async {
+  Future<void> _openRegisterPaymentDialog(
+    SaleWithDetails detail, {
+    int? suggestedAmountCents,
+    String? suggestedNote,
+  }) async {
     final s = detail.sale;
     final banks =
         await ref.read(adminRepositoryProvider).watchActiveBankAccounts().first;
     if (!mounted) return;
+    final initialAmount = (suggestedAmountCents ?? s.balanceDueCents)
+        .clamp(0, s.balanceDueCents);
     final amountCtrl = TextEditingController(
-      text: (s.balanceDueCents / 100).toStringAsFixed(2),
+      text: (initialAmount / 100).toStringAsFixed(2),
     );
-    final notesCtrl = TextEditingController();
+    final notesCtrl = TextEditingController(text: suggestedNote ?? '');
     var method = PaymentMethod.efectivo;
     int? bankId;
     Uint8List? receiptBytes;
@@ -138,7 +144,7 @@ class _SaleDetailViewState extends ConsumerState<SaleDetailView> {
                     ),
                   ),
                 ],
-                if (s.isInstallment) ...[
+                if (s.isInstallment && detail.installments.isEmpty) ...[
                   const SizedBox(height: 10),
                   OutlinedButton.icon(
                     onPressed: () async {
@@ -224,18 +230,25 @@ class _SaleDetailViewState extends ConsumerState<SaleDetailView> {
     );
   }
 
-  Future<void> _sendWhatsApp(SaleWithDetails detail) async {
+  Future<void> _sendWhatsApp(
+    SaleWithDetails detail, {
+    SaleInstallmentRow? focusInstallment,
+    String? preferredTemplateKey,
+  }) async {
     final adminRepo = ref.read(adminRepositoryProvider);
     final config = await adminRepo.getConfig();
     final banks = await adminRepo.watchActiveBankAccounts().first;
     final templates = await adminRepo.watchMessageTemplates().first;
     if (!mounted) return;
 
-    final defaultKey = switch (detail.sale.status) {
-      SaleStatus.efectiva => MessageTemplateKey.saleEffective,
-      SaleStatus.enAbonos => MessageTemplateKey.paymentReminder,
-      _ => MessageTemplateKey.salePending,
-    };
+    final defaultKey = preferredTemplateKey ??
+        switch (detail.sale.status) {
+          SaleStatus.efectiva => MessageTemplateKey.saleEffective,
+          SaleStatus.enAbonos => MessageTemplateKey.paymentReminder,
+          _ => detail.sale.isInstallment
+              ? MessageTemplateKey.installmentCommitment
+              : MessageTemplateKey.salePending,
+        };
 
     var selectedKey = templates.any((t) => t.templateKey == defaultKey)
         ? defaultKey
@@ -259,6 +272,7 @@ class _SaleDetailViewState extends ConsumerState<SaleDetailView> {
         saleDetail: detail,
         config: config,
         primaryBank: bank,
+        focusInstallment: focusInstallment,
       );
     }
 
@@ -782,6 +796,111 @@ class _SaleDetailViewState extends ConsumerState<SaleDetailView> {
             ),
           ),
         ),
+        if (detail.installments.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Cronograma de Diferidos (${detail.installments.where((i) => i.status == InstallmentStatus.pagado).length}/${detail.installments.length} pagados)',
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleSmall
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  for (final inst in detail.installments) ...[
+                    Builder(
+                      builder: (context) {
+                        final isPaid = inst.status == InstallmentStatus.pagado;
+                        final pendingCents =
+                            (inst.amountCents - inst.paidCents)
+                                .clamp(0, inst.amountCents);
+                        return ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: CircleAvatar(
+                            radius: 15,
+                            backgroundColor: isPaid
+                                ? scheme.tertiaryContainer
+                                : scheme.primaryContainer,
+                            child: Text(
+                              '${inst.installmentNumber}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: isPaid
+                                    ? scheme.onTertiaryContainer
+                                    : scheme.onPrimaryContainer,
+                              ),
+                            ),
+                          ),
+                          title: Text(
+                            'Cuota ${inst.installmentNumber} · ${DateFormatter.formatIsoDate(inst.dueDate)}',
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          subtitle: Text(
+                            isPaid
+                                ? 'Pagado: ${CurrencyFormatter.formatCents(inst.amountCents, hideAmount: hideAmounts)}'
+                                : (inst.paidCents > 0
+                                    ? 'Compromiso: ${CurrencyFormatter.formatCents(inst.amountCents, hideAmount: hideAmounts)} · Resta: ${CurrencyFormatter.formatCents(pendingCents, hideAmount: hideAmounts)}'
+                                    : 'Compromiso: ${CurrencyFormatter.formatCents(inst.amountCents, hideAmount: hideAmounts)}'),
+                          ),
+                          trailing: isPaid
+                              ? Chip(
+                                  label: const Text('Pagado'),
+                                  backgroundColor: scheme.tertiaryContainer,
+                                )
+                              : Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (isActive)
+                                      IconButton(
+                                        tooltip:
+                                            'Recordar esta cuota por WhatsApp',
+                                        onPressed: () => _sendWhatsApp(
+                                          detail,
+                                          focusInstallment: inst,
+                                          preferredTemplateKey:
+                                              MessageTemplateKey
+                                                  .paymentReminder,
+                                        ),
+                                        icon: const Icon(
+                                          Icons.chat_outlined,
+                                          size: 20,
+                                        ),
+                                      ),
+                                    if (isActive)
+                                      FilledButton.tonal(
+                                        onPressed: () =>
+                                            _openRegisterPaymentDialog(
+                                          detail,
+                                          suggestedAmountCents: pendingCents,
+                                          suggestedNote:
+                                              'Cuota ${inst.installmentNumber}/${detail.installments.length}',
+                                        ),
+                                        child: const Text('Cobrar'),
+                                      ),
+                                  ],
+                                ),
+                        );
+                      },
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
         Card(
           child: Padding(

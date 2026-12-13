@@ -82,7 +82,7 @@ void main() {
       final counts = await db.getTableCounts();
       expect(counts['business_config'], 1);
       expect(counts['categories'], 6);
-      expect(counts['message_templates'], 4);
+      expect(counts['message_templates'], 5);
       // Cero datos demo por defecto (regla estricta para build móvil)
       expect(counts['purchases'], 0);
       expect(counts['products'], 0);

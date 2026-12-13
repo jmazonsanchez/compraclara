@@ -4,7 +4,7 @@ import 'package:intl/intl.dart';
 abstract final class DateFormatter {
   static final DateFormat _ddMmYyyy = DateFormat('dd-MM-yyyy');
   static final DateFormat _ddMmYyyyHm = DateFormat('dd-MM-yyyy HH:mm');
-  static final DateFormat _backupStamp = DateFormat('dd-MM-yyyy_HHmm');
+  static final DateFormat _backupStamp = DateFormat('dd-MM-yyyy-HH-mm-ss');
 
   static String formatDate(DateTime date) => _ddMmYyyy.format(date.toLocal());
 

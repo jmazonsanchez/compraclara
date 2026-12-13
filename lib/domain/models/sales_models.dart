@@ -72,18 +72,34 @@ class SaleItemDetail {
   final String purchaseName;
 }
 
+class InstallmentPlanInput {
+  const InstallmentPlanInput({
+    required this.dueDate,
+    required this.amountCents,
+  });
+
+  final DateTime dueDate;
+  final int amountCents;
+}
+
 class SaleWithDetails {
   const SaleWithDetails({
     required this.sale,
     required this.customer,
     required this.items,
     required this.payments,
+    this.installments = const [],
   });
 
   final SaleRow sale;
   final CustomerRow customer;
   final List<SaleItemDetail> items;
   final List<SalePaymentRow> payments;
+  final List<SaleInstallmentRow> installments;
+
+  SaleInstallmentRow? get nextPendingInstallment => installments
+      .where((i) => i.status == 'PENDIENTE')
+      .firstOrNull;
 
   bool get isDueOrOverdue {
     if (sale.nextPaymentDate == null) return false;

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Conserva la base SQLite local, archivos multimedia y preferencias de Compra Clara -->
+    <include domain="database" path="." />
+    <include domain="file" path="." />
+    <include domain="sharedpref" path="." />
+    <!-- Excluye caches temporales -->
+    <exclude domain="cache" path="." />
+</full-backup-content>

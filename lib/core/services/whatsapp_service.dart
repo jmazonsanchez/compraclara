@@ -87,13 +87,14 @@ class WhatsAppCloudApiService implements WhatsAppNotificationService {
   }
 }
 
-/// Renderizador de plantillas con las 10 variables dinámicas.
+/// Renderizador de plantillas con variables dinámicas de venta, diferidos y datos bancarios.
 abstract final class WhatsAppTemplateRenderer {
   static String render({
     required String templateBody,
     required SaleWithDetails saleDetail,
     required BusinessConfigRow? config,
     BankAccountRow? primaryBank,
+    SaleInstallmentRow? focusInstallment,
   }) {
     final businessName = (config?.companyName.isNotEmpty ?? false)
         ? config!.companyName
@@ -116,6 +117,26 @@ abstract final class WhatsAppTemplateRenderer {
             '${(primaryBank.holderIdDoc?.isNotEmpty ?? false) ? '\n• Cédula / RUC: ${primaryBank.holderIdDoc}' : ''}';
 
     final s = saleDetail.sale;
+    final targetInst = focusInstallment ?? saleDetail.nextPendingInstallment;
+    final totalInstallments = saleDetail.installments.length;
+
+    final commitmentDateIso = targetInst?.dueDate ?? s.nextPaymentDate;
+    final commitmentAmountCents = targetInst != null
+        ? (targetInst.amountCents - targetInst.paidCents)
+            .clamp(0, targetInst.amountCents)
+        : s.balanceDueCents;
+    final installmentLabel = targetInst != null && totalInstallments > 0
+        ? 'Cuota ${targetInst.installmentNumber} de $totalInstallments'
+        : 'Abono pendiente';
+
+    final scheduleLines = saleDetail.installments.isEmpty
+        ? '• Pago pendiente: ${DateFormatter.formatIsoDate(s.nextPaymentDate)} — ${CurrencyFormatter.formatCents(s.balanceDueCents)}'
+        : saleDetail.installments.map((inst) {
+            final statusMark =
+                inst.status == InstallmentStatus.pagado ? '✅ Pagado' : '⏳ Pendiente';
+            return '• Cuota ${inst.installmentNumber}/$totalInstallments (${DateFormatter.formatIsoDate(inst.dueDate)}): ${CurrencyFormatter.formatCents(inst.amountCents)} — $statusMark';
+          }).join('\n');
+
     return templateBody
         .replaceAll('{negocio}', businessName)
         .replaceAll('{cliente}', saleDetail.customer.name)
@@ -140,8 +161,22 @@ abstract final class WhatsAppTemplateRenderer {
         )
         .replaceAll(
           '{fecha_cobro}',
-          DateFormatter.formatIsoDate(s.nextPaymentDate),
+          DateFormatter.formatIsoDate(commitmentDateIso),
         )
+        .replaceAll(
+          '{fecha_compromiso}',
+          DateFormatter.formatIsoDate(commitmentDateIso),
+        )
+        .replaceAll(
+          '{monto_compromiso}',
+          CurrencyFormatter.formatCents(commitmentAmountCents),
+        )
+        .replaceAll(
+          '{monto_cuota}',
+          CurrencyFormatter.formatCents(commitmentAmountCents),
+        )
+        .replaceAll('{numero_cuota}', installmentLabel)
+        .replaceAll('{cronograma_diferidos}', scheduleLines)
         .replaceAll('{datos_bancarios}', bankBlock)
         .replaceAll('{banco}', primaryBank?.bankName ?? '-')
         .replaceAll('{tipo_cuenta}', primaryBank?.accountType ?? '-')

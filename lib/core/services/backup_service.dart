@@ -58,6 +58,7 @@ class BackupService {
     final sales = await _db.select(_db.sales).get();
     final saleItems = await _db.select(_db.saleItems).get();
     final salePayments = await _db.select(_db.salePayments).get();
+    final saleInstallments = await _db.select(_db.saleInstallments).get();
 
     final snapshot = <String, dynamic>{
       'business_config': configs.map((e) => e.toJson()).toList(),
@@ -71,6 +72,7 @@ class BackupService {
       'sales': sales.map((e) => e.toJson()).toList(),
       'sale_items': saleItems.map((e) => e.toJson()).toList(),
       'sale_payments': salePayments.map((e) => e.toJson()).toList(),
+      'sale_installments': saleInstallments.map((e) => e.toJson()).toList(),
     };
 
     final totalRecords = configs.length +
@@ -83,7 +85,8 @@ class BackupService {
         customers.length +
         sales.length +
         saleItems.length +
-        salePayments.length;
+        salePayments.length +
+        saleInstallments.length;
 
     // Recolectar rutas relativas únicas de imágenes
     final mediaPaths = <String>{};
@@ -139,7 +142,7 @@ class BackupService {
 
     final zipData = ZipEncoder().encode(archive);
     final fileName =
-        'CompraClara_Backup_${DateFormatter.formatBackupTimestamp(now)}.zip';
+        'CompraClara_${DateFormatter.formatBackupTimestamp(now)}.zip';
 
     // Actualizar última fecha de backup en configuración
     await (_db.update(_db.businessConfigs)..where((t) => t.id.equals(1))).write(
@@ -245,6 +248,7 @@ class BackupService {
     var restoredCount = 0;
     await _db.transaction(() async {
       // Limpiar en orden inverso a dependencias FK
+      await _db.delete(_db.saleInstallments).go();
       await _db.delete(_db.salePayments).go();
       await _db.delete(_db.saleItems).go();
       await _db.delete(_db.sales).go();
@@ -319,6 +323,12 @@ class BackupService {
       }
       for (final row in rowsOf('sale_payments')) {
         await _db.into(_db.salePayments).insert(SalePaymentRow.fromJson(row));
+        restoredCount++;
+      }
+      for (final row in rowsOf('sale_installments')) {
+        await _db
+            .into(_db.saleInstallments)
+            .insert(SaleInstallmentRow.fromJson(row));
         restoredCount++;
       }
     });

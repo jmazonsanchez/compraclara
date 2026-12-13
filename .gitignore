@@ -56,3 +56,8 @@ app.*.map.json
 *.db
 backups/
 .playwright-mcp/
+
+# Android Release Signing (NUNCA subir al repositorio)
+*.jks
+*.keystore
+android/key.properties

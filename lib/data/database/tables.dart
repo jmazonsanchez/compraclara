@@ -333,3 +333,29 @@ class SalePayments extends Table {
   TextColumn get createdAt => text()();
   TextColumn get updatedAt => text()();
 }
+
+/// 12. Cronograma de Abonos / Diferidos comprometidos por Venta (hasta 6 cuotas).
+@DataClassName('SaleInstallmentRow')
+class SaleInstallments extends Table {
+  @override
+  String get tableName => 'sale_installments';
+
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get uuid => text().unique()();
+  IntColumn get saleId =>
+      integer().references(Sales, #id, onDelete: KeyAction.restrict)();
+  IntColumn get installmentNumber =>
+      integer().check(installmentNumber.isBiggerThanValue(0))();
+  TextColumn get dueDate => text()();
+  IntColumn get amountCents =>
+      integer().check(amountCents.isBiggerThanValue(0))();
+  IntColumn get paidCents => integer()
+      .withDefault(const Constant(0))
+      .check(paidCents.isBiggerOrEqualValue(0))();
+  TextColumn get status => text()
+      .withDefault(const Constant('PENDIENTE'))
+      .check(status.isIn(const ['PENDIENTE', 'PAGADO']))();
+  TextColumn get paidAt => text().nullable()();
+  TextColumn get createdAt => text()();
+  TextColumn get updatedAt => text()();
+}

@@ -22,6 +22,7 @@ part 'app_database.g.dart';
     Sales,
     SaleItems,
     SalePayments,
+    SaleInstallments,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -29,13 +30,22 @@ class AppDatabase extends _$AppDatabase {
       : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (m) async {
           await m.createAll();
           await _createIndexes();
+        },
+        onUpgrade: (m, from, to) async {
+          if (from < 2) {
+            await m.createTable(saleInstallments);
+            await customStatement(
+              'CREATE INDEX IF NOT EXISTS idx_sale_installments_sale '
+              'ON sale_installments(sale_id, installment_number)',
+            );
+          }
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');
@@ -78,6 +88,7 @@ class AppDatabase extends _$AppDatabase {
       'CREATE INDEX IF NOT EXISTS idx_sale_items_product ON sale_items(product_id)',
       'CREATE INDEX IF NOT EXISTS idx_sale_payments_sale ON sale_payments(sale_id, is_deleted)',
       'CREATE INDEX IF NOT EXISTS idx_sale_payments_date ON sale_payments(payment_date, is_deleted)',
+      'CREATE INDEX IF NOT EXISTS idx_sale_installments_sale ON sale_installments(sale_id, installment_number)',
     ];
     for (final sql in statements) {
       await customStatement(sql);
