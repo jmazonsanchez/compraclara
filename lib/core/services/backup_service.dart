@@ -46,7 +46,7 @@ class BackupService {
   final MediaStorageService _media;
   final SecurityService? security;
 
-  Future<BackupExportResult> buildBackupZip() async {
+  Future<BackupExportResult> buildBackupZip({bool isAutomatic = false}) async {
     final configs = await _db.select(_db.businessConfigs).get();
     final banks = await _db.select(_db.bankAccounts).get();
     final templates = await _db.select(_db.messageTemplates).get();
@@ -141,8 +141,9 @@ class BackupService {
     );
 
     final zipData = ZipEncoder().encode(archive);
+    final backupType = isAutomatic ? 'AUTO' : 'MANUAL';
     final fileName =
-        'CompraClara_${DateFormatter.formatBackupTimestamp(now)}.zip';
+        'CompraClara_v${AppConstants.appVersion}_${backupType}_${DateFormatter.formatBackupTimestamp(now)}.zip';
 
     // Actualizar última fecha de backup en configuración
     await (_db.update(_db.businessConfigs)..where((t) => t.id.equals(1))).write(
@@ -162,7 +163,7 @@ class BackupService {
 
   /// Guarda una copia rotativa local en `backups/auto/` conservando las últimas 5 copias.
   Future<String> saveAutoBackupCopy() async {
-    final result = await buildBackupZip();
+    final result = await buildBackupZip(isAutomatic: true);
     final savedPath = await _media.saveBytes(
       bytes: result.zipBytes,
       folder: MediaFolder.autoBackups,

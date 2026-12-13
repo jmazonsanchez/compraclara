@@ -210,12 +210,16 @@ void main() {
       expect(detail.installments[1].status, InstallmentStatus.pendiente);
       expect(detail.sale.balanceDueCents, 5000);
 
-      // 6. Backup .zip formato día-mes-año-hora-minuto-segundo y restauración de diferidos
+      // 6. Backup .zip formato CompraClara_vX.Y.Z_MANUAL_dd-MM-yyyy-HH-mm-ss.zip y restauración de diferidos
       final backupSvc = BackupService(db, media);
       final exported = await backupSvc.buildBackupZip();
       expect(
         exported.fileName,
-        matches(RegExp(r'^CompraClara_\d{2}-\d{2}-\d{4}-\d{2}-\d{2}-\d{2}\.zip$')),
+        matches(
+          RegExp(
+            r'^CompraClara_v\d+\.\d+\.\d+_MANUAL_\d{2}-\d{2}-\d{4}-\d{2}-\d{2}-\d{2}\.zip$',
+          ),
+        ),
       );
 
       final restored = await backupSvc.restoreFromZip(exported.zipBytes);
