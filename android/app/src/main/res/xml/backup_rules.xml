@@ -4,6 +4,4 @@
     <include domain="database" path="." />
     <include domain="file" path="." />
     <include domain="sharedpref" path="." />
-    <!-- Excluye caches temporales -->
-    <exclude domain="cache" path="." />
 </full-backup-content>
