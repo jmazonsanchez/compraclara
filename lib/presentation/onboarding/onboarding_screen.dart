@@ -9,6 +9,7 @@ import '../../core/constants/app_constants.dart';
 import '../../core/constants/countries.dart';
 import '../../core/services/media_storage_service.dart';
 import '../../data/providers/app_providers.dart';
+import '../widgets/company_logo_avatar.dart';
 import '../theme/app_theme.dart';
 
 /// Configuración inicial única al abrir CompraClara por primera vez en un dispositivo:
@@ -98,6 +99,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               folder: MediaFolder.logo,
               customFileName: 'company_logo.jpg',
             );
+        CompanyLogoAvatar.invalidateCache();
+        CompanyLogoAvatar.primeCache(_savedLogoPath!, _logoPreviewBytes!);
       }
       await ref.read(adminRepositoryProvider).completeOnboarding(
             companyName: _nameCtrl.text.trim(),
@@ -132,6 +135,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     try {
       final res =
           await ref.read(backupServiceProvider).restoreFromZip(bytes);
+      CompanyLogoAvatar.invalidateCache();
       ref.read(dataRevisionProvider.notifier).bump();
       ref.invalidate(appBootstrapProvider);
       if (!mounted) return;

@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/utils/date_formatter.dart';
 import '../../data/database/app_database.dart';
 import '../../data/providers/app_providers.dart';
+import '../widgets/company_logo_avatar.dart';
 
 /// Pantalla de Backup Local (Manual y Automático Programable) en `.zip`.
 class BackupView extends ConsumerStatefulWidget {
@@ -114,6 +115,7 @@ class _BackupViewState extends ConsumerState<BackupView> {
     try {
       final res =
           await ref.read(backupServiceProvider).restoreFromZip(bytes);
+      CompanyLogoAvatar.invalidateCache();
       ref.read(dataRevisionProvider.notifier).bump();
       ref.invalidate(appBootstrapProvider);
       if (!mounted) return;

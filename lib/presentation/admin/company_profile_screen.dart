@@ -91,11 +91,14 @@ class _CompanyProfileViewState extends ConsumerState<CompanyProfileView> {
               folder: MediaFolder.logo,
               customFileName: 'company_logo.jpg',
             );
+        CompanyLogoAvatar.invalidateCache();
+        CompanyLogoAvatar.primeCache(newLogoPath, _pendingLogoBytes!);
         updateLogo = true;
       } else if (_removeLogo) {
         if (_currentLogoPath != null) {
           await ref.read(mediaStorageProvider).deleteFile(_currentLogoPath!);
         }
+        CompanyLogoAvatar.invalidateCache();
         newLogoPath = null;
         updateLogo = true;
       }

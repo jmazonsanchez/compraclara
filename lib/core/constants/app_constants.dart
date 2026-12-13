@@ -1,8 +1,8 @@
 /// Constantes de dominio y valores válidos para columnas CHECK en SQLite.
 abstract final class AppConstants {
   static const String appName = 'Compra Clara';
-  static const String appVersion = '1.2.0';
-  static const String appBuildNumber = '3';
+  static const String appVersion = '1.2.1';
+  static const String appBuildNumber = '4';
   static const String appFullVersion = 'v$appVersion (Build $appBuildNumber)';
   static const int maxInstallments = 6;
   static const String defaultCurrencyCode = 'USD';
