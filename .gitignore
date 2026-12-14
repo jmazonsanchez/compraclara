@@ -61,3 +61,4 @@ backups/
 *.jks
 *.keystore
 android/key.properties
+.codegraph/

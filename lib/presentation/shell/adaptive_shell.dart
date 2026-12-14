@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -55,11 +56,60 @@ const List<AppSectionItem> kAppSections = [
 /// - `< 600dp` (Móvil vertical): NavigationBar inferior.
 /// - `600dp–899dp` (Móvil horizontal / Tablet vertical): NavigationRail compacto.
 /// - `>= 900dp` (Tablet horizontal): NavigationRail extendido con etiquetas.
-class AdaptiveShell extends ConsumerWidget {
+class AdaptiveShell extends ConsumerStatefulWidget {
   const AdaptiveShell({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AdaptiveShell> createState() => _AdaptiveShellState();
+}
+
+class _AdaptiveShellState extends ConsumerState<AdaptiveShell> {
+  bool _exitDialogOpen = false;
+
+  Future<void> _handleBackPressed() async {
+    if (!mounted) return;
+    // Si estamos en otro módulo (Stock, Ventas, Dashboard o Admin),
+    // retroceder siempre lleva primero a la sección Inicio (índice 0).
+    final currentIndex = ref.read(navIndexProvider);
+    if (currentIndex != 0) {
+      ref.read(navIndexProvider.notifier).setIndex(0);
+      return;
+    }
+
+    // Solo estando en Inicio se solicita confirmación para salir de la app.
+    if (_exitDialogOpen) return;
+    _exitDialogOpen = true;
+    try {
+      final shouldExit = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          icon: const Icon(Icons.exit_to_app_rounded),
+          title: const Text('¿Salir de ${AppConstants.appName}?'),
+          content: const Text(
+            'Si confirmas, se cerrará la aplicación. Tus datos locales quedan guardados de forma segura.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Quedarse'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Salir'),
+            ),
+          ],
+        ),
+      );
+      if (shouldExit == true) {
+        await SystemNavigator.pop();
+      }
+    } finally {
+      _exitDialogOpen = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final currentIndex = ref.watch(navIndexProvider);
     final hideAmounts = ref.watch(privacyHideAmountsProvider);
     final config = ref.watch(businessConfigStreamProvider).asData?.value;
@@ -79,7 +129,13 @@ class AdaptiveShell extends ConsumerWidget {
         ? config!.companyName
         : AppConstants.appName;
 
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        _handleBackPressed();
+      },
+      child: Scaffold(
       appBar: AppBar(
         title: Row(
           mainAxisSize: MainAxisSize.min,
@@ -184,6 +240,7 @@ class AdaptiveShell extends ConsumerWidget {
                   ),
               ],
             ),
+      ),
     );
   }
 }

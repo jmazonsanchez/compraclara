@@ -532,6 +532,7 @@ class InventoryRepository {
       var reservedUnits = 0;
       var effRevenue = 0;
       var effProfit = 0;
+      var reservedProductsNet = 0;
       final genderCounts = <String, int>{
         ProductGender.mujer: 0,
         ProductGender.hombre: 0,
@@ -561,6 +562,7 @@ class InventoryRepository {
         } else if (sale.status == SaleStatus.pendiente ||
             sale.status == SaleStatus.enAbonos) {
           reservedUnits += item.quantity;
+          reservedProductsNet += item.netLineTotalCents;
           reservedPerProduct[item.productId] =
               (reservedPerProduct[item.productId] ?? 0) + item.quantity;
         }
@@ -651,6 +653,7 @@ class InventoryRepository {
           additionalExpensesCents: purchase.additionalExpensesCents,
           effectiveRevenueCents: effRevenue,
           effectiveGrossProfitCents: effProfit,
+          reservedProductsNetCents: reservedProductsNet,
           paidInstallmentsCents: paidInstallments,
           pendingProductsAmountCents: pendingProducts,
           shippingTotalCents: shippingTotal,

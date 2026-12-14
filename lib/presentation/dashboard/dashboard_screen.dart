@@ -177,7 +177,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               hideAmount: hideAmounts,
             ),
             detail:
-                'Bruta: ${CurrencyFormatter.formatCents(active.effectiveGrossProfitCents, hideAmount: hideAmounts)} (${active.grossMarginPercent.toStringAsFixed(1)}%)',
+                'Ganado: ${active.earnedProfitPercent.toStringAsFixed(1)}% · Margen: ${active.grossMarginPercent.toStringAsFixed(1)}%',
           ),
           _DashKpi(
             icon: Icons.hourglass_top_rounded,
@@ -341,6 +341,112 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                                 : (active.missingToBreakEvenCents > 0
                                     ? 'Falta ${CurrencyFormatter.formatCents(active.missingToBreakEvenCents, hideAmount: hideAmounts)} en ventas efectivas para recuperar el 100% invertido.'
                                     : '¡Inversión 100% recuperada! Utilidad libre acumulada: ${CurrencyFormatter.formatCents(active.freeProfitOverInvestmentCents, hideAmount: hideAmounts)}'),
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(color: scheme.onSurfaceVariant),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  // Proyección de Ganancia Total al vender todo el stock + % Ganado
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Ganancia Total Aprox. (al vender todo el stock)',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleSmall
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      CurrencyFormatter.formatCents(
+                                        active.projectedTotalProfitCents,
+                                        hideAmount: hideAmounts,
+                                      ),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .headlineSmall
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w800,
+                                            color: scheme.primary,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: scheme.primaryContainer
+                                      .withValues(alpha: 0.75),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Text(
+                                      '${active.earnedProfitPercent.toStringAsFixed(1)}%',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleMedium
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w800,
+                                            color: scheme.onPrimaryContainer,
+                                          ),
+                                    ),
+                                    Text(
+                                      'ganado',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelSmall
+                                          ?.copyWith(
+                                            color: scheme.onPrimaryContainer,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(999),
+                            child: LinearProgressIndicator(
+                              value: active.earnedProfitProgress,
+                              minHeight: 10,
+                              color: scheme.tertiary,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            active.totalUnits == 0
+                                ? 'Agrega productos a este stock para calcular la ganancia total aproximada.'
+                                : 'Ganancia neta actual: ${CurrencyFormatter.formatCents(active.netRealProfitCents, hideAmount: hideAmounts)} '
+                                    'de ${CurrencyFormatter.formatCents(active.projectedTotalProfitCents, hideAmount: hideAmounts)} aprox. '
+                                    '· Venta total est.: ${CurrencyFormatter.formatCents(active.projectedTotalRevenueCents, hideAmount: hideAmounts)} '
+                                    '· Rentabilidad est.: ${active.projectedRoiPercent.toStringAsFixed(1)}%',
                             style: Theme.of(context)
                                 .textTheme
                                 .bodySmall

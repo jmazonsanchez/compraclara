@@ -62,6 +62,7 @@ class PurchaseSummary {
     required this.additionalExpensesCents,
     required this.effectiveRevenueCents,
     required this.effectiveGrossProfitCents,
+    this.reservedProductsNetCents = 0,
     required this.paidInstallmentsCents,
     required this.pendingProductsAmountCents,
     required this.shippingTotalCents,
@@ -87,6 +88,7 @@ class PurchaseSummary {
   final int additionalExpensesCents;
   final int effectiveRevenueCents;
   final int effectiveGrossProfitCents;
+  final int reservedProductsNetCents;
   final int paidInstallmentsCents;
   final int pendingProductsAmountCents;
   final int shippingTotalCents;
@@ -128,4 +130,36 @@ class PurchaseSummary {
   double get grossMarginPercent => effectiveRevenueCents <= 0
       ? 0.0
       : (effectiveGrossProfitCents / effectiveRevenueCents) * 100.0;
+
+  /// Ingreso total aproximado al vender el 100% del stock (ventas efectivas +
+  /// reservas vigentes + stock disponible a su precio de venta actual).
+  int get projectedTotalRevenueCents =>
+      effectiveRevenueCents +
+      reservedProductsNetCents +
+      remainingStockSaleValueCents;
+
+  /// Ganancia neta total aproximada al vender todo el stock (descontando toda
+  /// la inversión de mercadería y gastos adicionales).
+  int get projectedTotalProfitCents =>
+      projectedTotalRevenueCents - totalInvestmentCents;
+
+  /// Rentabilidad total proyectada (ROI %) sobre la inversión al vender todo el stock.
+  double get projectedRoiPercent => totalInvestmentCents <= 0
+      ? 0.0
+      : (projectedTotalProfitCents / totalInvestmentCents) * 100.0;
+
+  /// Rentabilidad neta real actual (ROI %) sobre la inversión total.
+  double get currentRoiPercent => totalInvestmentCents <= 0
+      ? 0.0
+      : (netRealProfitCents / totalInvestmentCents) * 100.0;
+
+  /// Porcentaje de ganancia ya logrado respecto a la ganancia total aproximada
+  /// al vender todo el stock (0% mientras la ganancia neta sea <= 0).
+  double get earnedProfitPercent {
+    if (projectedTotalProfitCents <= 0 || netRealProfitCents <= 0) return 0.0;
+    return (netRealProfitCents / projectedTotalProfitCents) * 100.0;
+  }
+
+  /// Avance normalizado (0.0 a 1.0) para barra visual de porcentaje ganado.
+  double get earnedProfitProgress => (earnedProfitPercent / 100.0).clamp(0.0, 1.0);
 }
