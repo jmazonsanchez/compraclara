@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
@@ -215,6 +217,24 @@ class _SaleDetailViewState extends ConsumerState<SaleDetailView> {
                         notes: notesCtrl.text,
                       );
                   ref.read(dataRevisionProvider.notifier).bump();
+                  // Alerta automática silenciosa al dueño por Telegram (si está habilitado)
+                  final salesRepo = ref.read(salesRepositoryProvider);
+                  final tgSvc = ref.read(telegramServiceProvider);
+                  unawaited(
+                    salesRepo.getSaleDetail(s.id).then((updated) {
+                      if (updated != null) {
+                        return tgSvc.notifySaleEventSilently(
+                          eventTitle: updated.sale.status == SaleStatus.efectiva
+                              ? 'Pago completo confirmado'
+                              : 'Abono registrado',
+                          detail: updated,
+                          extraLine:
+                              'Monto recibido ahora: ${CurrencyFormatter.formatCents(cents)} ($method)',
+                        );
+                      }
+                      return null;
+                    }),
+                  );
                   if (ctx.mounted) Navigator.of(ctx).pop();
                 } catch (e) {
                   setModalState(
@@ -374,6 +394,20 @@ class _SaleDetailViewState extends ConsumerState<SaleDetailView> {
               },
               icon: const Icon(Icons.copy_rounded, size: 18),
               label: const Text('Copiar'),
+            ),
+            OutlinedButton.icon(
+              onPressed: () async {
+                final textToSend = msgCtrl.text;
+                Navigator.of(ctx).pop();
+                await ref.read(telegramServiceProvider).openAssistedChat(
+                      phoneCountryCode: detail.customer.phoneCountryCode,
+                      phoneNumber: detail.customer.phoneNumber ?? '',
+                      usernameOrNotes: detail.customer.notes,
+                      message: textToSend,
+                    );
+              },
+              icon: const Icon(Icons.send_rounded, size: 17),
+              label: const Text('Telegram'),
             ),
             FilledButton.icon(
               onPressed: () async {

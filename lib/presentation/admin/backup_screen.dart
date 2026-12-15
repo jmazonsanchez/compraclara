@@ -59,14 +59,59 @@ class _BackupViewState extends ConsumerState<BackupView> {
     }
   }
 
+  Future<void> _sendBackupToTelegram() async {
+    setState(() => _busy = true);
+    try {
+      final result = await ref.read(backupServiceProvider).buildBackupZip();
+      ref.read(dataRevisionProvider.notifier).bump();
+      final tgRes = await ref.read(telegramServiceProvider).sendDocument(
+            bytes: result.zipBytes,
+            fileName: result.fileName,
+            caption:
+                '💾 <b>Respaldo Compra Clara</b>\n'
+                'Archivo: <code>${result.fileName}</code>\n'
+                'Registros: ${result.totalRecords} · Imágenes: ${result.mediaCount}',
+            toCatalogChannel: false,
+          );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tgRes.message)),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error al enviar backup a Telegram: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _runAutoBackupNow() async {
     setState(() => _busy = true);
     try {
       final path = await ref.read(backupServiceProvider).saveAutoBackupCopy();
       ref.read(dataRevisionProvider.notifier).bump();
+
+      var extraTg = '';
+      final tgSvc = ref.read(telegramServiceProvider);
+      final tgSettings = await tgSvc.loadSettings();
+      if (tgSettings.isBotReady && tgSettings.autoSendBackup) {
+        final bytes = await ref.read(mediaStorageProvider).readBytes(path);
+        if (bytes != null && bytes.isNotEmpty) {
+          final fileName = path.split('/').last;
+          final res = await tgSvc.sendDocument(
+            bytes: bytes,
+            fileName: fileName,
+            caption: '🔄 <b>Respaldo Automático Compra Clara</b>\n<code>$fileName</code>',
+          );
+          extraTg = res.ok ? ' · Enviado a Telegram ✓' : ' · Telegram: ${res.message}';
+        }
+      }
+
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Copia local automática guardada en $path')),
+        SnackBar(content: Text('Copia local guardada en $path$extraTg')),
       );
     } catch (e) {
       if (!mounted) return;
@@ -185,7 +230,7 @@ class _BackupViewState extends ConsumerState<BackupView> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Incluye toda la base de datos SQLite (11 tablas) + logo, fotos de productos y comprobantes de transferencia.\n'
+                        'Incluye toda la base de datos SQLite (12 tablas) + logo, fotos de productos y comprobantes de transferencia.\n'
                         'Último respaldo: ${lastBackup == null ? 'Nunca' : DateFormatter.formatIsoDate(lastBackup)}',
                         style: Theme.of(context)
                             .textTheme
@@ -201,6 +246,11 @@ class _BackupViewState extends ConsumerState<BackupView> {
                             onPressed: _busy ? null : _exportBackup,
                             icon: const Icon(Icons.download_rounded),
                             label: const Text('Exportar Backup .zip'),
+                          ),
+                          FilledButton.tonalIcon(
+                            onPressed: _busy ? null : _sendBackupToTelegram,
+                            icon: const Icon(Icons.send_rounded),
+                            label: const Text('Enviar a Telegram'),
                           ),
                           OutlinedButton.icon(
                             onPressed: _busy ? null : _importBackup,

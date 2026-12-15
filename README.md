@@ -1,6 +1,6 @@
 # Compra Clara
 
-![Versión](https://img.shields.io/badge/Versi%C3%B3n-v1.3.0%20(Build%206)-0095C8)
+![Versión](https://img.shields.io/badge/Versi%C3%B3n-v1.4.0%20(Build%207)-0095C8)
 ![Flutter](https://img.shields.io/badge/Flutter-3.50%2B-02569B?logo=flutter&logoColor=white)
 ![Dart](https://img.shields.io/badge/Dart-3.14%2B-0175C2?logo=dart&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-Drift%20(12%20tablas%20%7C%20v2)-003B57?logo=sqlite&logoColor=white)
@@ -78,7 +78,7 @@ A diferencia de sistemas de inventario tradicionales que mezclan toda la mercade
 - Lista únicamente productos con `stock_disponible > 0` y visibles en catálogo.
 - Vista en pantalla con **tira horizontal de todas las fotos** por producto y visor a pantalla completa con zoom.
 - Filtros por ingreso de stock habilitado, género y selección manual, más chips para mostrar/ocultar talla/color y stock disponible.
-- **Catálogo PDF formato Celular 9:16 (tipo Historia) 100% offline:** portada personalizable, **1 producto protagonista por pantalla sin zoom** con foto principal gigante + tira de fotos extra (hasta 10 fotos), diseño gráfico de fondo sutil tomado del tema pastel activo, badge automático `Última unidad` / `Últimas 2 u.`, **botón clicable `Pedir por WhatsApp`** por producto y contraportada de cierre. Fuentes Unicode empaquetadas (`NotoSans-Regular` / `NotoSans-Bold`).
+- **Catálogo PDF formato Celular 9:16 (tipo Historia) 100% offline:** **título obligatorio** (usado automáticamente como nombre del archivo `.pdf`), portada personalizable, **1 producto protagonista por pantalla sin zoom** con foto principal gigante + tira de fotos extra (hasta 10 fotos), diseño gráfico de fondo sutil tomado del tema pastel activo, badge automático `Última unidad` / `Últimas 2 u.`, **botón clicable `Pedir por WhatsApp`** por producto, **publicación directa a canal/grupo de Telegram** (PDF o producto individual con álbum de fotos) y contraportada de cierre. Fuentes Unicode empaquetadas (`NotoSans-Regular` / `NotoSans-Bold`).
 - **Privacidad comercial:** jamás expone costos de compra, solo precios de venta.
 - **Compartir producto individual:** adjunta todas las fotos del producto junto con descripción y precio listo para WhatsApp.
 
@@ -117,9 +117,10 @@ A diferencia de sistemas de inventario tradicionales que mezclan toda la mercade
 - **Seguridad y Privacidad:** PIN, biometría, auto-bloqueo, recuperación local y Modo Privacidad.
 - **Categorías**, **Cuentas Bancarias** (con cuenta `Principal` y `Copiar datos`), **Directorio de Clientes**.
 - **Plantillas y WhatsApp:** **5 plantillas editables** con **20 variables dinámicas** (`{negocio}`, `{cliente}`, `{detalle}`, `{subtotal}`, `{descuento}`, `{envio}`, `{total}`, `{abonado}`, `{saldo}`, `{fecha_cobro}`, `{fecha_compromiso}`, `{monto_compromiso}`, `{numero_cuota}`, `{cronograma_diferidos}`, `{datos_bancarios}`, `{banco}`, `{tipo_cuenta}`, `{numero_cuenta}`, `{titular}`, `{cedula}`) + arquitectura lista para WhatsApp Cloud API (Fase 2).
+- **Telegram (Bot, Canal y Chat Asistido):** configuración guiada de `@BotFather` (Bot Token cifrado en `flutter_secure_storage`), **autodetección automática de `Chat ID`**, botón `Probar conexión`, envío directo de **backups `.zip`** a Telegram (manual y automático), publicación de **Catálogo PDF y álbumes de productos** al canal/grupo, **alertas automáticas de ventas/abonos**, **resumen diario** desde Inicio y **Telegram Asistido (`t.me`)** para clientes desde Detalle de Venta.
 - **Papelera:** restauración segura de registros eliminados lógicamente.
 - **Backup Manual y Automático:** exportación/importación `.zip` y copias rotativas locales.
-- **Acerca de:** muestra logo oficial, versión y número de compilación (`v1.2.2 · Build 5`), plataforma actual, almacenamiento offline y botón para copiar la información de versión.
+- **Acerca de:** muestra logo oficial, versión y número de compilación (`v1.4.0 · Build 7`), plataforma actual, almacenamiento offline y botón para copiar la información de versión.
 
 ---
 
@@ -353,6 +354,7 @@ static const bool seedDemoData = !kReleaseMode &&
 - **`v1.2.1` (Build 4):** Nuevo logo oficial de **Compra Clara** con **Android Adaptive Icon** (y todos los tamaños iOS/Web) + caché en memoria del logo del negocio para eliminar parpadeos al cambiar de módulo.
 - **`v1.2.2` (Build 5):** Dashboard con **Ganancia Total Aproximada al vender todo el stock** + **`% ganado`** con barra visual, y **navegación Atrás jerárquica** (Sub-pantalla → Módulo → Inicio → Confirmación de salida).
 - **`v1.3.0` (Build 6):** Rediseño completo del **Catálogo PDF en formato Celular 9:16 (tipo Historia)** con portada/contraportada, diseño de fondo gráfico suave sincronizado al tema pastel activo, badge `Última unidad` y enlaces clicables **`Pedir por WhatsApp`** en cada producto.
+- **`v1.4.0` (Build 7):** **Título obligatorio del catálogo** (usado como nombre del archivo `.pdf`) e **integración completa con Telegram** (módulo *Admin → Telegram* con Bot Token cifrado, autodetección de Chat ID y prueba de conexión; backups `.zip` directos a Telegram; publicación de Catálogo PDF y productos al canal; alertas automáticas de ventas/abonos + resumen diario; y chat asistido `t.me` para clientes).
 - **Evolución futura (ya preparada en BD y arquitectura):**
   - **WhatsApp Cloud API (Fase 2):** interfaz `WhatsAppNotificationService` + stub `WhatsAppCloudApiService` ya desacoplados.
   - **Portal Web / Tienda de Clientes (Punto de Venta Web):** esquema preparado con `uuid`, `channel` (`ADMIN_LOCAL` / `WEB_STORE`), `is_public_catalog`, `sync_status` y `external_id`.

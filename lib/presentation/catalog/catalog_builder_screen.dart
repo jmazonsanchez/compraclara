@@ -25,6 +25,7 @@ class CatalogBuilderScreen extends ConsumerStatefulWidget {
 
 class _CatalogBuilderScreenState extends ConsumerState<CatalogBuilderScreen> {
   final _titleCtrl = TextEditingController();
+  String? _titleError;
   int? _purchaseFilter;
   String? _genderFilter;
   bool _includeCoverAndClosing = true;
@@ -40,10 +41,34 @@ class _CatalogBuilderScreenState extends ConsumerState<CatalogBuilderScreen> {
     super.dispose();
   }
 
+  String _buildSafePdfFileName(String rawTitle) {
+    final cleaned = rawTitle
+        .trim()
+        .replaceAll(RegExp(r'[\\/:*?"<>|]+'), '')
+        .replaceAll(RegExp(r'\s+'), '_');
+    final base = cleaned.isEmpty ? 'Catalogo' : cleaned;
+    return base.toLowerCase().endsWith('.pdf') ? base : '$base.pdf';
+  }
+
   Future<void> _generateAndShare(
     List<ProductWithStock> selectedItems, {
     required bool previewMode,
+    bool sendToTelegram = false,
   }) async {
+    final title = _titleCtrl.text.trim();
+    if (title.isEmpty) {
+      setState(() => _titleError = 'Ingresa un título para el catálogo');
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('El título del catálogo es obligatorio.'),
+        ),
+      );
+      return;
+    }
+    if (_titleError != null) {
+      setState(() => _titleError = null);
+    }
+
     if (selectedItems.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -56,18 +81,38 @@ class _CatalogBuilderScreenState extends ConsumerState<CatalogBuilderScreen> {
     try {
       final config = await ref.read(adminRepositoryProvider).getConfig();
       final media = ref.read(mediaStorageProvider);
+      final fileName = _buildSafePdfFileName(title);
       final bytes = await CatalogPdfService.buildCatalogPdf(
         config: config,
         items: selectedItems,
         media: media,
-        title: _titleCtrl.text.trim(),
+        title: title,
         includeCoverAndClosing: _includeCoverAndClosing,
         groupByCategory: _groupByCategory,
         showSizeColor: _showSizeColor,
         showStockBadge: _showStockBadge,
       );
-      if (previewMode) {
-        await Printing.layoutPdf(onLayout: (_) async => bytes);
+      if (sendToTelegram) {
+        final company = (config?.companyName.isNotEmpty ?? false)
+            ? config!.companyName
+            : AppConstants.appName;
+        final res = await ref.read(telegramServiceProvider).sendDocument(
+              bytes: bytes,
+              fileName: fileName,
+              caption:
+                  '✨ <b>$title</b> · $company\n'
+                  '${selectedItems.length} producto(s) disponibles',
+              toCatalogChannel: true,
+            );
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(res.message)),
+        );
+      } else if (previewMode) {
+        await Printing.layoutPdf(
+          name: fileName,
+          onLayout: (_) async => bytes,
+        );
       } else {
         await SharePlus.instance.share(
           ShareParams(
@@ -75,15 +120,33 @@ class _CatalogBuilderScreenState extends ConsumerState<CatalogBuilderScreen> {
               XFile.fromData(
                 bytes,
                 mimeType: 'application/pdf',
-                name: 'Catalogo_CompraClara.pdf',
+                name: fileName,
               ),
             ],
-            text:
-                '✨ Te comparto nuestro catálogo actualizado de productos disponibles.',
-            subject: 'Catálogo de Productos Disponibles',
+            text: '✨ Te comparto nuestro catálogo: *$title*.',
+            subject: title,
           ),
         );
       }
+    } finally {
+      if (mounted) setState(() => _generating = false);
+    }
+  }
+
+  Future<void> _publishProductToTelegram(ProductWithStock item) async {
+    setState(() => _generating = true);
+    try {
+      final config = await ref.read(adminRepositoryProvider).getConfig();
+      final media = ref.read(mediaStorageProvider);
+      final res = await ref.read(telegramServiceProvider).publishProductToChannel(
+            item: item,
+            config: config,
+            media: media,
+          );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(res.message)),
+      );
     } finally {
       if (mounted) setState(() => _generating = false);
     }
@@ -201,10 +264,20 @@ class _CatalogBuilderScreenState extends ConsumerState<CatalogBuilderScreen> {
                           TextField(
                             controller: _titleCtrl,
                             textCapitalization: TextCapitalization.sentences,
-                            decoration: const InputDecoration(
-                              labelText: 'Título de portada (opcional)',
-                              hintText: 'Ej. Nueva Colección · Diciembre',
-                              prefixIcon: Icon(Icons.title_rounded),
+                            onChanged: (_) => setState(() {
+                              if (_titleError != null &&
+                                  _titleCtrl.text.trim().isNotEmpty) {
+                                _titleError = null;
+                              }
+                            }),
+                            decoration: InputDecoration(
+                              labelText: 'Título del catálogo *',
+                              hintText: 'Ej. Nueva Colección Diciembre',
+                              helperText: _titleCtrl.text.trim().isEmpty
+                                  ? 'Obligatorio · Se usará como nombre del archivo .pdf'
+                                  : 'Archivo: ${_buildSafePdfFileName(_titleCtrl.text)}',
+                              errorText: _titleError,
+                              prefixIcon: const Icon(Icons.title_rounded),
                               isDense: true,
                             ),
                           ),
@@ -397,17 +470,38 @@ class _CatalogBuilderScreenState extends ConsumerState<CatalogBuilderScreen> {
                                           ],
                                         ),
                                       ),
-                                      trailing: IconButton(
-                                        tooltip:
-                                            'Compartir solo este producto',
-                                        onPressed: () =>
-                                            CatalogPdfService
-                                                .shareSingleProduct(
-                                          item: item,
-                                          config: config,
-                                          media: media,
-                                        ),
-                                        icon: const Icon(Icons.share_outlined),
+                                      trailing: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          IconButton(
+                                            tooltip:
+                                                'Publicar producto en Telegram',
+                                            onPressed: _generating
+                                                ? null
+                                                : () =>
+                                                    _publishProductToTelegram(
+                                                      item,
+                                                    ),
+                                            icon: const Icon(
+                                              Icons.send_rounded,
+                                              size: 20,
+                                            ),
+                                          ),
+                                          IconButton(
+                                            tooltip:
+                                                'Compartir solo este producto',
+                                            onPressed: () =>
+                                                CatalogPdfService
+                                                    .shareSingleProduct(
+                                              item: item,
+                                              config: config,
+                                              media: media,
+                                            ),
+                                            icon: const Icon(
+                                              Icons.share_outlined,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
                                     if (imagePaths.isNotEmpty)
@@ -451,9 +545,21 @@ class _CatalogBuilderScreenState extends ConsumerState<CatalogBuilderScreen> {
                             Icons.picture_as_pdf_outlined,
                             size: 18,
                           ),
-                          label: const Text('Vista previa'),
+                          label: const Text('Previa'),
                         ),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: 8),
+                        FilledButton.tonalIcon(
+                          onPressed: _generating
+                              ? null
+                              : () => _generateAndShare(
+                                    selected,
+                                    previewMode: false,
+                                    sendToTelegram: true,
+                                  ),
+                          icon: const Icon(Icons.send_rounded, size: 17),
+                          label: const Text('Telegram'),
+                        ),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: FilledButton.icon(
                             onPressed: _generating
@@ -465,8 +571,8 @@ class _CatalogBuilderScreenState extends ConsumerState<CatalogBuilderScreen> {
                             icon: const Icon(Icons.share_rounded, size: 18),
                             label: Text(
                               _generating
-                                  ? 'Generando PDF...'
-                                  : 'Compartir PDF (${selected.length})',
+                                  ? 'Generando...'
+                                  : 'PDF (${selected.length})',
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),

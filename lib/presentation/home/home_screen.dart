@@ -26,6 +26,8 @@ class HomeScreen extends ConsumerWidget {
     final summariesAsync = ref.watch(purchaseSummariesProvider);
     final salesAsync = ref.watch(allSalesDetailsProvider);
     final backupDue = ref.watch(backupDueProvider).asData?.value ?? false;
+    final telegramSettings =
+        ref.watch(telegramSettingsProvider).asData?.value;
     final hideAmounts = ref.watch(privacyHideAmountsProvider);
     final columns = Responsive.gridColumns(
       context,
@@ -190,6 +192,28 @@ class HomeScreen extends ConsumerWidget {
                             icon: const Icon(Icons.menu_book_outlined),
                             label: const Text('Catálogo PDF'),
                           ),
+                          if (telegramSettings?.isBotReady ?? false)
+                            OutlinedButton.icon(
+                              onPressed: () async {
+                                final res = await ref
+                                    .read(telegramServiceProvider)
+                                    .sendDailySummary(
+                                      businessName: companyName,
+                                      todayRevenueCents: todayEffectiveCents,
+                                      todayCollectedCents: todayCollectedCents,
+                                      totalReceivableCents: totalPendingCents,
+                                      dueTodayCount: dueInstallments.length,
+                                      pendingDeliveriesCount: toDeliver.length,
+                                    );
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text(res.message)),
+                                  );
+                                }
+                              },
+                              icon: const Icon(Icons.send_rounded, size: 18),
+                              label: const Text('Resumen Telegram'),
+                            ),
                         ],
                       ),
                     ],

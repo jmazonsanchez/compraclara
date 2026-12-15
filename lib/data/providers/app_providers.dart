@@ -5,6 +5,7 @@ import '../../core/services/backup_service.dart';
 import '../../core/services/local_notification_service.dart';
 import '../../core/services/media_storage_service.dart';
 import '../../core/services/security_service.dart';
+import '../../core/services/telegram_service.dart';
 import '../../core/services/whatsapp_service.dart';
 import '../../domain/models/inventory_models.dart';
 import '../../domain/models/sales_models.dart';
@@ -34,6 +35,15 @@ final localNotificationServiceProvider = Provider<LocalNotificationService>((ref
 
 final whatsappServiceProvider = Provider<WhatsAppNotificationService>((ref) {
   return AssistedWhatsAppService();
+});
+
+final telegramServiceProvider = Provider<TelegramService>((ref) {
+  return TelegramService();
+});
+
+final telegramSettingsProvider = FutureProvider<TelegramSettings>((ref) {
+  ref.watch(dataRevisionProvider);
+  return ref.watch(telegramServiceProvider).loadSettings();
 });
 
 final adminRepositoryProvider = Provider<AdminRepository>((ref) {

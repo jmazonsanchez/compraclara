@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -516,6 +517,21 @@ class _SaleFormScreenState extends ConsumerState<SaleFormScreen> {
             notes: _notesCtrl.text,
           );
       ref.read(dataRevisionProvider.notifier).bump();
+      // Alerta automática silenciosa al dueño por Telegram (si está habilitado)
+      final salesRepo = ref.read(salesRepositoryProvider);
+      final tgSvc = ref.read(telegramServiceProvider);
+      final isEdit = widget.editingSale != null;
+      unawaited(
+        salesRepo.getSaleDetail(saleId).then((detail) {
+          if (detail != null) {
+            return tgSvc.notifySaleEventSilently(
+              eventTitle: isEdit ? 'Venta actualizada' : 'Nueva venta registrada',
+              detail: detail,
+            );
+          }
+          return null;
+        }),
+      );
       if (mounted) Navigator.of(context).pop(saleId);
     } catch (e) {
       _showMsg(

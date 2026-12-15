@@ -12,6 +12,7 @@ import 'categories_screen.dart';
 import 'company_profile_screen.dart';
 import 'customers_screen.dart';
 import 'security_settings_screen.dart';
+import 'telegram_settings_screen.dart';
 import 'theme_settings_screen.dart';
 import 'trash_screen.dart';
 import 'whatsapp_templates_screen.dart';
@@ -51,6 +52,11 @@ enum _AdminSection {
     title: 'Plantillas y WhatsApp',
     subtitle: 'Mensajes asistidos y maquetado Cloud API',
     icon: Icons.chat_outlined,
+  ),
+  telegram(
+    title: 'Telegram (Bot y Canal)',
+    subtitle: 'Backups .zip, catálogo en canal y alertas',
+    icon: Icons.send_rounded,
   ),
   trash(
     title: 'Papelera',
@@ -101,6 +107,7 @@ class _AdminHubScreenState extends ConsumerState<AdminHubScreen> {
       _AdminSection.bankAccounts => BankAccountsView(embedded: embedded),
       _AdminSection.customers => CustomersView(embedded: embedded),
       _AdminSection.whatsapp => WhatsAppTemplatesView(embedded: embedded),
+      _AdminSection.telegram => TelegramSettingsView(embedded: embedded),
       _AdminSection.trash => TrashView(embedded: embedded),
       _AdminSection.backup => BackupView(embedded: embedded),
       _AdminSection.about => AboutView(embedded: embedded),
