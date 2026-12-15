@@ -106,3 +106,74 @@ jobs:
           files: ${{ steps.apk.outputs.path }}
           make_latest: true
           overwrite_files: true
+
+      - name: Notify Telegram with direct APK download link
+        if: success()
+        env:
+          TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          VERSION_NAME: ${{ steps.app_version.outputs.name }}
+          BUILD_NUM: ${{ steps.app_version.outputs.build }}
+          APK_NAME: ${{ steps.apk.outputs.name }}
+          APK_PATH: ${{ steps.apk.outputs.path }}
+          TAG_NAME: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}-build.{1}', steps.app_version.outputs.name, steps.app_version.outputs.build) }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          if [ -z "$TG_TOKEN" ] || [ -z "$TG_CHAT_ID" ]; then
+            echo "TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID not configured; skipping Telegram notification."
+            exit 0
+          fi
+          python3 - << 'PY'
+          import html, json, os, urllib.error, urllib.request
+
+          token = os.environ["TG_TOKEN"].strip()
+          chat_id = os.environ["TG_CHAT_ID"].strip()
+          version = os.environ["VERSION_NAME"].strip()
+          build = os.environ["BUILD_NUM"].strip()
+          apk_name = os.environ["APK_NAME"].strip()
+          apk_path = os.environ["APK_PATH"].strip()
+          tag = os.environ["TAG_NAME"].strip()
+          repo = os.environ["GITHUB_REPOSITORY"].strip()
+          commit_first_line = (os.environ.get("COMMIT_MSG") or "Despliegue manual").splitlines()[0].strip()
+
+          size_mb = os.path.getsize(apk_path) / (1024 * 1024)
+          apk_url = f"https://github.com/{repo}/releases/download/{tag}/{apk_name}"
+          release_url = f"https://github.com/{repo}/releases/tag/{tag}"
+
+          text = (
+              f"🚀 <b>Nueva versión lista: Compra Clara v{html.escape(version)} (Build {html.escape(build)})</b>\n\n"
+              f"📦 Archivo: <code>{html.escape(apk_name)}</code> ({size_mb:.1f} MB)\n"
+              f"📝 Cambio: {html.escape(commit_first_line)}\n\n"
+              f"⬇️ <b>Descarga directa:</b>\n{apk_url}"
+          )
+
+          payload = {
+              "chat_id": chat_id,
+              "text": text,
+              "parse_mode": "HTML",
+              "disable_web_page_preview": True,
+              "reply_markup": {
+                  "inline_keyboard": [
+                      [{"text": f"⬇️ Descargar {apk_name}", "url": apk_url}],
+                      [{"text": "📋 Ver Release en GitHub", "url": release_url}],
+                  ]
+              },
+          }
+
+          req = urllib.request.Request(
+              f"https://api.telegram.org/bot{token}/sendMessage",
+              data=json.dumps(payload).encode("utf-8"),
+              headers={"Content-Type": "application/json"},
+              method="POST",
+          )
+          try:
+              with urllib.request.urlopen(req, timeout=20) as resp:
+                  body = json.loads(resp.read().decode("utf-8"))
+                  if not body.get("ok"):
+                      raise SystemExit(f"Telegram API error: {body.get('description')}")
+          except urllib.error.HTTPError as e:
+              raise SystemExit(f"Telegram HTTP error {e.code}") from None
+          except urllib.error.URLError:
+              raise SystemExit("Telegram network error") from None
+          print("Notificacion enviada a Telegram correctamente.")
+          PY
