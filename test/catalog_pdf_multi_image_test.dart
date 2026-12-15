@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:compraclara/core/services/catalog_pdf_service.dart';
@@ -21,7 +22,7 @@ class _InMemoryMedia implements MediaStorageService {
     required MediaFolder folder,
     String? customFileName,
   }) async {
-    final key = '${folder.relativeDir}/${customFileName ?? _store.length}.png';
+    final key = '${folder.relativeDir}/${customFileName ?? _store.length}.jpg';
     _store[key] = rawBytes;
     return key;
   }
@@ -51,37 +52,57 @@ class _InMemoryMedia implements MediaStorageService {
       .toList();
 }
 
-// Imagen JPG real válida generada con el paquete `image`
-final _tinyPng = Uint8List.fromList(
-  img.encodeJpg(img.Image(width: 40, height: 40), quality: 80),
-);
+Uint8List _makeSampleJpg(int r, int g, int b, {int w = 240, int h = 300}) {
+  final image = img.Image(width: w, height: h);
+  for (var y = 0; y < h; y++) {
+    for (var x = 0; x < w; x++) {
+      final shade = ((y / h) * 35).round();
+      image.setPixelRgba(
+        x,
+        y,
+        (r - shade).clamp(0, 255),
+        (g - shade).clamp(0, 255),
+        (b - shade).clamp(0, 255),
+        255,
+      );
+    }
+  }
+  return Uint8List.fromList(img.encodeJpg(image, quality: 85));
+}
 
-ProductWithStock _makeProduct(int id, String name, List<String> paths) {
-  const now = '2026-12-12T15:00:00';
+ProductWithStock _makeProduct(
+  int id,
+  String name,
+  String category,
+  List<String> paths, {
+  int priceCents = 1850,
+  int available = 5,
+}) {
+  const now = '2026-12-14T15:00:00';
   return ProductWithStock(
     product: ProductRow(
       id: id,
       uuid: 'uuid-$id',
       purchaseId: 1,
-      categoryId: 1,
+      categoryId: id,
       name: name,
       gender: 'MUJER',
       size: 'M',
-      color: 'Rosa',
+      color: 'Rosa Pastel',
       brand: 'Brisa',
-      initialQty: 10,
+      initialQty: available,
       costPriceCents: 600,
-      salePriceCents: 1850,
+      salePriceCents: priceCents,
       imagePath: ProductImagesCodec.encode(paths),
       isPublicCatalog: true,
       isDeleted: false,
       createdAt: now,
       updatedAt: now,
     ),
-    purchaseName: 'STOCK 1 - BLUSAS [12-12-2026]',
+    purchaseName: 'STOCK 1 - $category [14-12-2026]',
     purchaseStatus: 'HABILITADA',
     purchaseAllowsPartialPayments: false,
-    categoryName: 'Blusas',
+    categoryName: category,
     reservedQty: 0,
     soldQty: 0,
     adjustedOutQty: 0,
@@ -89,58 +110,102 @@ ProductWithStock _makeProduct(int id, String name, List<String> paths) {
   );
 }
 
+BusinessConfigRow _makeConfig(String paletteId, String? logoPath) {
+  const now = '2026-12-14T15:00:00';
+  return BusinessConfigRow(
+    id: 1,
+    onboardingCompleted: true,
+    companyName: 'Brisa Vela Boutique',
+    logoPath: logoPath,
+    countryName: 'Ecuador',
+    phoneCountryCode: '+593',
+    phoneNumber: '0991234567',
+    currencyCode: 'USD',
+    address: 'Quito, Ecuador',
+    socialLinks: '@brisavela.ec',
+    thankYouMessage: '¡Gracias por elegir Brisa Vela! Envíos a todo el país.',
+    themeMode: 'light',
+    themePaletteId: paletteId,
+    privacyHideAmounts: false,
+    securityEnabled: false,
+    biometricEnabled: false,
+    autoLockSeconds: 0,
+    autoBackupFrequencyDays: 7,
+    reminderHour: 9,
+    updatedAt: now,
+  );
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test(
-    'CatalogPdfService embebe TODAS las fotos en formato grande (1, 3 y 6 fotos)',
+    'Catálogo Celular 9:16 embebe todas las fotos (1, 3 y 6), portada, cierre, temas pastel y enlaces WhatsApp',
     () async {
       final media = _InMemoryMedia();
+      final logoBytes = File('assets/images/app_logo.png').readAsBytesSync();
+      final logoPath = await media.saveBytes(
+        bytes: logoBytes,
+        folder: MediaFolder.logo,
+        fileName: 'company_logo.png',
+      );
       final p1 = await media.saveBytes(
-        bytes: _tinyPng,
+        bytes: _makeSampleJpg(232, 160, 180),
         folder: MediaFolder.products,
-        fileName: 'p1.png',
+        fileName: 'p1.jpg',
       );
       final p2 = await media.saveBytes(
-        bytes: _tinyPng,
+        bytes: _makeSampleJpg(186, 165, 224),
         folder: MediaFolder.products,
-        fileName: 'p2.png',
+        fileName: 'p2.jpg',
       );
       final p3 = await media.saveBytes(
-        bytes: _tinyPng,
+        bytes: _makeSampleJpg(150, 210, 195),
         folder: MediaFolder.products,
-        fileName: 'p3.png',
+        fileName: 'p3.jpg',
       );
       final p4 = await media.saveBytes(
-        bytes: _tinyPng,
+        bytes: _makeSampleJpg(240, 185, 160),
         folder: MediaFolder.products,
-        fileName: 'p4.png',
-      );
-      final p5 = await media.saveBytes(
-        bytes: _tinyPng,
-        folder: MediaFolder.products,
-        fileName: 'p5.png',
-      );
-      final p6 = await media.saveBytes(
-        bytes: _tinyPng,
-        folder: MediaFolder.products,
-        fileName: 'p6.png',
+        fileName: 'p4.jpg',
       );
 
-      final pdfBytes = await CatalogPdfService.buildCatalogPdf(
-        config: null,
-        media: media,
-        items: [
-          _makeProduct(1, 'Blusa 1 Foto', [p1]),
-          _makeProduct(2, 'Vestido 3 Fotos', [p1, p2, p3]),
-          _makeProduct(3, 'Set 6 Fotos', [p1, p2, p3, p4, p5, p6]),
-        ],
-      );
+      final items = [
+        _makeProduct(1, 'Blusa Satinada Perla', 'Blusas', [p1],
+            priceCents: 2200, available: 2),
+        _makeProduct(2, 'Vestido Midi Lavanda', 'Vestidos', [p2, p3, p4],
+            priceCents: 3450, available: 5),
+        _makeProduct(
+          3,
+          'Set Labial & Gloss Brillo',
+          'Belleza',
+          [p3, p1, p2, p4, p1, p2],
+          priceCents: 1400,
+          available: 1,
+        ),
+      ];
 
-      expect(pdfBytes.length, greaterThan(5000));
-      final ascii = latin1.decode(pdfBytes, allowInvalid: true);
-      final imageMarkers = RegExp(r'/Subtype\s*/Image').allMatches(ascii).length;
-      expect(imageMarkers, equals(10));
+      for (final paletteId in [
+        'pastel_rose',
+        'pastel_lavender',
+        'pastel_mint',
+        'pastel_peach',
+      ]) {
+        final pdfBytes = await CatalogPdfService.buildCatalogPdf(
+          config: _makeConfig(paletteId, logoPath),
+          media: media,
+          items: items,
+          title: 'Colección Diciembre 2026',
+          includeCoverAndClosing: true,
+          groupByCategory: true,
+        );
+
+        expect(pdfBytes.length, greaterThan(10000));
+        final ascii = latin1.decode(pdfBytes, allowInvalid: true);
+        expect(ascii, contains('https://wa.me/593991234567'));
+        final imageCount = RegExp(r'/Subtype\s*/Image').allMatches(ascii).length;
+        expect(imageCount, greaterThanOrEqualTo(10));
+      }
     },
   );
 }

@@ -24,12 +24,21 @@ class CatalogBuilderScreen extends ConsumerStatefulWidget {
 }
 
 class _CatalogBuilderScreenState extends ConsumerState<CatalogBuilderScreen> {
+  final _titleCtrl = TextEditingController();
   int? _purchaseFilter;
   String? _genderFilter;
+  bool _includeCoverAndClosing = true;
+  bool _groupByCategory = false;
   bool _showSizeColor = true;
   bool _showStockBadge = true;
   final Set<int> _excludedIds = {};
   bool _generating = false;
+
+  @override
+  void dispose() {
+    _titleCtrl.dispose();
+    super.dispose();
+  }
 
   Future<void> _generateAndShare(
     List<ProductWithStock> selectedItems, {
@@ -45,12 +54,15 @@ class _CatalogBuilderScreenState extends ConsumerState<CatalogBuilderScreen> {
     }
     setState(() => _generating = true);
     try {
-      final config = ref.read(businessConfigStreamProvider).asData?.value;
+      final config = await ref.read(adminRepositoryProvider).getConfig();
       final media = ref.read(mediaStorageProvider);
       final bytes = await CatalogPdfService.buildCatalogPdf(
         config: config,
         items: selectedItems,
         media: media,
+        title: _titleCtrl.text.trim(),
+        includeCoverAndClosing: _includeCoverAndClosing,
+        groupByCategory: _groupByCategory,
         showSizeColor: _showSizeColor,
         showStockBadge: _showStockBadge,
       );
@@ -85,6 +97,7 @@ class _CatalogBuilderScreenState extends ConsumerState<CatalogBuilderScreen> {
         .where((s) => s.purchase.status == PurchaseStatus.habilitada)
         .toList();
     final config = ref.watch(businessConfigStreamProvider).asData?.value;
+    final themeState = ref.watch(activeThemeStateProvider);
     final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
@@ -116,14 +129,86 @@ class _CatalogBuilderScreenState extends ConsumerState<CatalogBuilderScreen> {
 
             return Column(
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-                  child: Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+                    children: [
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                          // Encabezado del formato Celular 9:16 + paleta activa
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.smartphone_rounded,
+                                size: 18,
+                                color: scheme.primary,
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  'Catálogo Celular 9:16',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleSmall
+                                      ?.copyWith(fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: scheme.primaryContainer
+                                      .withValues(alpha: 0.7),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.palette_outlined,
+                                      size: 14,
+                                      color: scheme.onPrimaryContainer,
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      themeState.palette.lightName,
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: scheme.onPrimaryContainer,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '1 producto protagonista por pantalla sin zoom, con portada, cierre y enlace directo a WhatsApp.',
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(color: scheme.onSurfaceVariant),
+                          ),
+                          const SizedBox(height: 10),
+                          TextField(
+                            controller: _titleCtrl,
+                            textCapitalization: TextCapitalization.sentences,
+                            decoration: const InputDecoration(
+                              labelText: 'Título de portada (opcional)',
+                              hintText: 'Ej. Nueva Colección · Diciembre',
+                              prefixIcon: Icon(Icons.title_rounded),
+                              isDense: true,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
                           Wrap(
                             spacing: 8,
                             runSpacing: 8,
@@ -188,49 +273,33 @@ class _CatalogBuilderScreenState extends ConsumerState<CatalogBuilderScreen> {
                           ),
                           const SizedBox(height: 8),
                           Wrap(
-                            spacing: 12,
+                            spacing: 8,
                             runSpacing: 4,
                             children: [
                               FilterChip(
-                                label: const Text('Mostrar talla/color'),
+                                label: const Text('Portada y cierre'),
+                                selected: _includeCoverAndClosing,
+                                onSelected: (v) => setState(
+                                  () => _includeCoverAndClosing = v,
+                                ),
+                              ),
+                              FilterChip(
+                                label: const Text('Ordenar por categoría'),
+                                selected: _groupByCategory,
+                                onSelected: (v) =>
+                                    setState(() => _groupByCategory = v),
+                              ),
+                              FilterChip(
+                                label: const Text('Talla/color'),
                                 selected: _showSizeColor,
                                 onSelected: (v) =>
                                     setState(() => _showSizeColor = v),
                               ),
                               FilterChip(
-                                label: const Text('Mostrar stock disponible'),
+                                label: const Text('Stock disponible'),
                                 selected: _showStockBadge,
                                 onSelected: (v) =>
                                     setState(() => _showStockBadge = v),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              FilledButton.icon(
-                                onPressed: _generating
-                                    ? null
-                                    : () => _generateAndShare(
-                                          selected,
-                                          previewMode: false,
-                                        ),
-                                icon: const Icon(Icons.share_rounded),
-                                label: Text(
-                                  'Compartir Catálogo PDF (${selected.length})',
-                                ),
-                              ),
-                              OutlinedButton.icon(
-                                onPressed: _generating
-                                    ? null
-                                    : () => _generateAndShare(
-                                          selected,
-                                          previewMode: true,
-                                        ),
-                                icon: const Icon(Icons.picture_as_pdf_outlined),
-                                label: const Text('Vista previa PDF'),
                               ),
                             ],
                           ),
@@ -238,22 +307,24 @@ class _CatalogBuilderScreenState extends ConsumerState<CatalogBuilderScreen> {
                       ),
                     ),
                   ),
-                ),
-                Expanded(
-                  child: filtered.isEmpty
-                      ? Center(
-                          child: Text(
-                            'No hay productos disponibles para el catálogo con estos filtros.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: scheme.onSurfaceVariant),
-                          ),
-                        )
-                      : ListView.separated(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                          itemCount: filtered.length,
-                          separatorBuilder: (_, _) => const SizedBox(height: 8),
-                          itemBuilder: (context, idx) {
-                            final item = filtered[idx];
+                  const SizedBox(height: 10),
+                  if (filtered.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 32),
+                      child: Center(
+                        child: Text(
+                          'No hay productos disponibles para el catálogo con estos filtros.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: scheme.onSurfaceVariant),
+                        ),
+                      ),
+                    )
+                  else
+                    for (final item in filtered)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Builder(
+                          builder: (context) {
                             final included =
                                 !_excludedIds.contains(item.product.id);
                             final imagePaths = ProductImagesCodec.parse(
@@ -351,6 +422,58 @@ class _CatalogBuilderScreenState extends ConsumerState<CatalogBuilderScreen> {
                             );
                           },
                         ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                  decoration: BoxDecoration(
+                    color: scheme.surface,
+                    border: Border(
+                      top: BorderSide(
+                        color: scheme.outlineVariant.withValues(alpha: 0.4),
+                      ),
+                    ),
+                  ),
+                  child: SafeArea(
+                    top: false,
+                    child: Row(
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: _generating
+                              ? null
+                              : () => _generateAndShare(
+                                    selected,
+                                    previewMode: true,
+                                  ),
+                          icon: const Icon(
+                            Icons.picture_as_pdf_outlined,
+                            size: 18,
+                          ),
+                          label: const Text('Vista previa'),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: _generating
+                                ? null
+                                : () => _generateAndShare(
+                                      selected,
+                                      previewMode: false,
+                                    ),
+                            icon: const Icon(Icons.share_rounded, size: 18),
+                            label: Text(
+                              _generating
+                                  ? 'Generando PDF...'
+                                  : 'Compartir PDF (${selected.length})',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ],
             );

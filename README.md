@@ -1,6 +1,6 @@
 # Compra Clara
 
-![Versión](https://img.shields.io/badge/Versi%C3%B3n-v1.2.2%20(Build%205)-0095C8)
+![Versión](https://img.shields.io/badge/Versi%C3%B3n-v1.3.0%20(Build%206)-0095C8)
 ![Flutter](https://img.shields.io/badge/Flutter-3.50%2B-02569B?logo=flutter&logoColor=white)
 ![Dart](https://img.shields.io/badge/Dart-3.14%2B-0175C2?logo=dart&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-Drift%20(12%20tablas%20%7C%20v2)-003B57?logo=sqlite&logoColor=white)
@@ -78,7 +78,7 @@ A diferencia de sistemas de inventario tradicionales que mezclan toda la mercade
 - Lista únicamente productos con `stock_disponible > 0` y visibles en catálogo.
 - Vista en pantalla con **tira horizontal de todas las fotos** por producto y visor a pantalla completa con zoom.
 - Filtros por ingreso de stock habilitado, género y selección manual, más chips para mostrar/ocultar talla/color y stock disponible.
-- **Catálogo PDF editorial 100% offline:** muestra **todas las fotos de cada producto en formato grande** (1 foto protagonista centrada `380×250` o grilla de 2 fotos grandes por fila `252×235` / `252×210` con paginación automática), encabezado con logo/WhatsApp/redes y fuentes Unicode empaquetadas (`NotoSans-Regular` / `NotoSans-Bold`).
+- **Catálogo PDF formato Celular 9:16 (tipo Historia) 100% offline:** portada personalizable, **1 producto protagonista por pantalla sin zoom** con foto principal gigante + tira de fotos extra (hasta 10 fotos), diseño gráfico de fondo sutil tomado del tema pastel activo, badge automático `Última unidad` / `Últimas 2 u.`, **botón clicable `Pedir por WhatsApp`** por producto y contraportada de cierre. Fuentes Unicode empaquetadas (`NotoSans-Regular` / `NotoSans-Bold`).
 - **Privacidad comercial:** jamás expone costos de compra, solo precios de venta.
 - **Compartir producto individual:** adjunta todas las fotos del producto junto con descripción y precio listo para WhatsApp.
 
@@ -352,6 +352,7 @@ static const bool seedDemoData = !kReleaseMode &&
 - **`v1.2.0` (Build 3):** **Firma Release Android persistente** + Android Auto Backup (actualizaciones futuras sin pérdida de datos), migración SQLite `v1 → v2` con tabla `sale_installments` (**hasta 6 diferidos** con fecha, monto exacto y plantilla WhatsApp de compromiso), formato de backup `CompraClara_vX.Y.Z_MANUAL/AUTO_dd-MM-yyyy-HH-mm-ss.zip` y formulario de producto optimizado a pantalla completa en móvil.
 - **`v1.2.1` (Build 4):** Nuevo logo oficial de **Compra Clara** con **Android Adaptive Icon** (y todos los tamaños iOS/Web) + caché en memoria del logo del negocio para eliminar parpadeos al cambiar de módulo.
 - **`v1.2.2` (Build 5):** Dashboard con **Ganancia Total Aproximada al vender todo el stock** + **`% ganado`** con barra visual, y **navegación Atrás jerárquica** (Sub-pantalla → Módulo → Inicio → Confirmación de salida).
+- **`v1.3.0` (Build 6):** Rediseño completo del **Catálogo PDF en formato Celular 9:16 (tipo Historia)** con portada/contraportada, diseño de fondo gráfico suave sincronizado al tema pastel activo, badge `Última unidad` y enlaces clicables **`Pedir por WhatsApp`** en cada producto.
 - **Evolución futura (ya preparada en BD y arquitectura):**
   - **WhatsApp Cloud API (Fase 2):** interfaz `WhatsAppNotificationService` + stub `WhatsAppCloudApiService` ya desacoplados.
   - **Portal Web / Tienda de Clientes (Punto de Venta Web):** esquema preparado con `uuid`, `channel` (`ADMIN_LOCAL` / `WEB_STORE`), `is_public_catalog`, `sync_status` y `external_id`.
