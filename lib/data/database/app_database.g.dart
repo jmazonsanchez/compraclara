@@ -2034,6 +2034,19 @@ class $MessageTemplatesTable extends MessageTemplates
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _targetModuleMeta = const VerificationMeta(
+    'targetModule',
+  );
+  @override
+  late final GeneratedColumn<String> targetModule = GeneratedColumn<String>(
+    'target_module',
+    aliasedName,
+    false,
+    check: () => targetModule.isIn(const ['VENTAS', 'COBROS', 'AMBOS']),
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('COBROS'),
+  );
   static const VerificationMeta _isActiveMeta = const VerificationMeta(
     'isActive',
   );
@@ -2066,6 +2079,7 @@ class $MessageTemplatesTable extends MessageTemplates
     templateKey,
     title,
     body,
+    targetModule,
     isActive,
     updatedAt,
   ];
@@ -2111,6 +2125,15 @@ class $MessageTemplatesTable extends MessageTemplates
     } else if (isInserting) {
       context.missing(_bodyMeta);
     }
+    if (data.containsKey('target_module')) {
+      context.handle(
+        _targetModuleMeta,
+        targetModule.isAcceptableOrUnknown(
+          data['target_module']!,
+          _targetModuleMeta,
+        ),
+      );
+    }
     if (data.containsKey('is_active')) {
       context.handle(
         _isActiveMeta,
@@ -2150,6 +2173,10 @@ class $MessageTemplatesTable extends MessageTemplates
         DriftSqlType.string,
         data['${effectivePrefix}body'],
       )!,
+      targetModule: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}target_module'],
+      )!,
       isActive: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}is_active'],
@@ -2173,6 +2200,7 @@ class MessageTemplateRow extends DataClass
   final String templateKey;
   final String title;
   final String body;
+  final String targetModule;
   final bool isActive;
   final String updatedAt;
   const MessageTemplateRow({
@@ -2180,6 +2208,7 @@ class MessageTemplateRow extends DataClass
     required this.templateKey,
     required this.title,
     required this.body,
+    required this.targetModule,
     required this.isActive,
     required this.updatedAt,
   });
@@ -2190,6 +2219,7 @@ class MessageTemplateRow extends DataClass
     map['template_key'] = Variable<String>(templateKey);
     map['title'] = Variable<String>(title);
     map['body'] = Variable<String>(body);
+    map['target_module'] = Variable<String>(targetModule);
     map['is_active'] = Variable<bool>(isActive);
     map['updated_at'] = Variable<String>(updatedAt);
     return map;
@@ -2201,6 +2231,7 @@ class MessageTemplateRow extends DataClass
       templateKey: Value(templateKey),
       title: Value(title),
       body: Value(body),
+      targetModule: Value(targetModule),
       isActive: Value(isActive),
       updatedAt: Value(updatedAt),
     );
@@ -2216,6 +2247,7 @@ class MessageTemplateRow extends DataClass
       templateKey: serializer.fromJson<String>(json['templateKey']),
       title: serializer.fromJson<String>(json['title']),
       body: serializer.fromJson<String>(json['body']),
+      targetModule: serializer.fromJson<String>(json['targetModule']),
       isActive: serializer.fromJson<bool>(json['isActive']),
       updatedAt: serializer.fromJson<String>(json['updatedAt']),
     );
@@ -2228,6 +2260,7 @@ class MessageTemplateRow extends DataClass
       'templateKey': serializer.toJson<String>(templateKey),
       'title': serializer.toJson<String>(title),
       'body': serializer.toJson<String>(body),
+      'targetModule': serializer.toJson<String>(targetModule),
       'isActive': serializer.toJson<bool>(isActive),
       'updatedAt': serializer.toJson<String>(updatedAt),
     };
@@ -2238,6 +2271,7 @@ class MessageTemplateRow extends DataClass
     String? templateKey,
     String? title,
     String? body,
+    String? targetModule,
     bool? isActive,
     String? updatedAt,
   }) => MessageTemplateRow(
@@ -2245,6 +2279,7 @@ class MessageTemplateRow extends DataClass
     templateKey: templateKey ?? this.templateKey,
     title: title ?? this.title,
     body: body ?? this.body,
+    targetModule: targetModule ?? this.targetModule,
     isActive: isActive ?? this.isActive,
     updatedAt: updatedAt ?? this.updatedAt,
   );
@@ -2256,6 +2291,9 @@ class MessageTemplateRow extends DataClass
           : this.templateKey,
       title: data.title.present ? data.title.value : this.title,
       body: data.body.present ? data.body.value : this.body,
+      targetModule: data.targetModule.present
+          ? data.targetModule.value
+          : this.targetModule,
       isActive: data.isActive.present ? data.isActive.value : this.isActive,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
@@ -2268,6 +2306,7 @@ class MessageTemplateRow extends DataClass
           ..write('templateKey: $templateKey, ')
           ..write('title: $title, ')
           ..write('body: $body, ')
+          ..write('targetModule: $targetModule, ')
           ..write('isActive: $isActive, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -2275,8 +2314,15 @@ class MessageTemplateRow extends DataClass
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, templateKey, title, body, isActive, updatedAt);
+  int get hashCode => Object.hash(
+    id,
+    templateKey,
+    title,
+    body,
+    targetModule,
+    isActive,
+    updatedAt,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -2285,6 +2331,7 @@ class MessageTemplateRow extends DataClass
           other.templateKey == this.templateKey &&
           other.title == this.title &&
           other.body == this.body &&
+          other.targetModule == this.targetModule &&
           other.isActive == this.isActive &&
           other.updatedAt == this.updatedAt);
 }
@@ -2294,6 +2341,7 @@ class MessageTemplatesCompanion extends UpdateCompanion<MessageTemplateRow> {
   final Value<String> templateKey;
   final Value<String> title;
   final Value<String> body;
+  final Value<String> targetModule;
   final Value<bool> isActive;
   final Value<String> updatedAt;
   const MessageTemplatesCompanion({
@@ -2301,6 +2349,7 @@ class MessageTemplatesCompanion extends UpdateCompanion<MessageTemplateRow> {
     this.templateKey = const Value.absent(),
     this.title = const Value.absent(),
     this.body = const Value.absent(),
+    this.targetModule = const Value.absent(),
     this.isActive = const Value.absent(),
     this.updatedAt = const Value.absent(),
   });
@@ -2309,6 +2358,7 @@ class MessageTemplatesCompanion extends UpdateCompanion<MessageTemplateRow> {
     required String templateKey,
     required String title,
     required String body,
+    this.targetModule = const Value.absent(),
     this.isActive = const Value.absent(),
     required String updatedAt,
   }) : templateKey = Value(templateKey),
@@ -2320,6 +2370,7 @@ class MessageTemplatesCompanion extends UpdateCompanion<MessageTemplateRow> {
     Expression<String>? templateKey,
     Expression<String>? title,
     Expression<String>? body,
+    Expression<String>? targetModule,
     Expression<bool>? isActive,
     Expression<String>? updatedAt,
   }) {
@@ -2328,6 +2379,7 @@ class MessageTemplatesCompanion extends UpdateCompanion<MessageTemplateRow> {
       if (templateKey != null) 'template_key': templateKey,
       if (title != null) 'title': title,
       if (body != null) 'body': body,
+      if (targetModule != null) 'target_module': targetModule,
       if (isActive != null) 'is_active': isActive,
       if (updatedAt != null) 'updated_at': updatedAt,
     });
@@ -2338,6 +2390,7 @@ class MessageTemplatesCompanion extends UpdateCompanion<MessageTemplateRow> {
     Value<String>? templateKey,
     Value<String>? title,
     Value<String>? body,
+    Value<String>? targetModule,
     Value<bool>? isActive,
     Value<String>? updatedAt,
   }) {
@@ -2346,6 +2399,7 @@ class MessageTemplatesCompanion extends UpdateCompanion<MessageTemplateRow> {
       templateKey: templateKey ?? this.templateKey,
       title: title ?? this.title,
       body: body ?? this.body,
+      targetModule: targetModule ?? this.targetModule,
       isActive: isActive ?? this.isActive,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -2366,6 +2420,9 @@ class MessageTemplatesCompanion extends UpdateCompanion<MessageTemplateRow> {
     if (body.present) {
       map['body'] = Variable<String>(body.value);
     }
+    if (targetModule.present) {
+      map['target_module'] = Variable<String>(targetModule.value);
+    }
     if (isActive.present) {
       map['is_active'] = Variable<bool>(isActive.value);
     }
@@ -2382,6 +2439,7 @@ class MessageTemplatesCompanion extends UpdateCompanion<MessageTemplateRow> {
           ..write('templateKey: $templateKey, ')
           ..write('title: $title, ')
           ..write('body: $body, ')
+          ..write('targetModule: $targetModule, ')
           ..write('isActive: $isActive, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -11130,6 +11188,7 @@ typedef $$MessageTemplatesTableCreateCompanionBuilder =
       required String templateKey,
       required String title,
       required String body,
+      Value<String> targetModule,
       Value<bool> isActive,
       required String updatedAt,
     });
@@ -11139,6 +11198,7 @@ typedef $$MessageTemplatesTableUpdateCompanionBuilder =
       Value<String> templateKey,
       Value<String> title,
       Value<String> body,
+      Value<String> targetModule,
       Value<bool> isActive,
       Value<String> updatedAt,
     });
@@ -11169,6 +11229,11 @@ class $$MessageTemplatesTableFilterComposer
 
   ColumnFilters<String> get body => $composableBuilder(
     column: $table.body,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get targetModule => $composableBuilder(
+    column: $table.targetModule,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -11212,6 +11277,11 @@ class $$MessageTemplatesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get targetModule => $composableBuilder(
+    column: $table.targetModule,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get isActive => $composableBuilder(
     column: $table.isActive,
     builder: (column) => ColumnOrderings(column),
@@ -11245,6 +11315,11 @@ class $$MessageTemplatesTableAnnotationComposer
 
   GeneratedColumn<String> get body =>
       $composableBuilder(column: $table.body, builder: (column) => column);
+
+  GeneratedColumn<String> get targetModule => $composableBuilder(
+    column: $table.targetModule,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<bool> get isActive =>
       $composableBuilder(column: $table.isActive, builder: (column) => column);
@@ -11294,6 +11369,7 @@ class $$MessageTemplatesTableTableManager
                 Value<String> templateKey = const Value.absent(),
                 Value<String> title = const Value.absent(),
                 Value<String> body = const Value.absent(),
+                Value<String> targetModule = const Value.absent(),
                 Value<bool> isActive = const Value.absent(),
                 Value<String> updatedAt = const Value.absent(),
               }) => MessageTemplatesCompanion(
@@ -11301,6 +11377,7 @@ class $$MessageTemplatesTableTableManager
                 templateKey: templateKey,
                 title: title,
                 body: body,
+                targetModule: targetModule,
                 isActive: isActive,
                 updatedAt: updatedAt,
               ),
@@ -11310,6 +11387,7 @@ class $$MessageTemplatesTableTableManager
                 required String templateKey,
                 required String title,
                 required String body,
+                Value<String> targetModule = const Value.absent(),
                 Value<bool> isActive = const Value.absent(),
                 required String updatedAt,
               }) => MessageTemplatesCompanion.insert(
@@ -11317,6 +11395,7 @@ class $$MessageTemplatesTableTableManager
                 templateKey: templateKey,
                 title: title,
                 body: body,
+                targetModule: targetModule,
                 isActive: isActive,
                 updatedAt: updatedAt,
               ),

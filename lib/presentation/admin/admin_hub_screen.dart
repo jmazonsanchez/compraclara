@@ -89,7 +89,9 @@ enum _AdminSection {
 /// - En Tablet Horizontal (`>= 900dp`): Vista Maestro-Detalle (menú a la izquierda + detalle a la derecha).
 /// - En Móvil y Tablet Vertical (`< 900dp`): Menú de tarjetas con navegación a cada pantalla.
 class AdminHubScreen extends ConsumerStatefulWidget {
-  const AdminHubScreen({super.key});
+  const AdminHubScreen({super.key, this.asStandalonePage = false});
+
+  final bool asStandalonePage;
 
   @override
   ConsumerState<AdminHubScreen> createState() => _AdminHubScreenState();
@@ -212,24 +214,30 @@ class _AdminHubScreenState extends ConsumerState<AdminHubScreen> {
       ],
     );
 
-    if (!isExpanded) return menuList;
+    final Widget body = !isExpanded
+        ? menuList
+        : Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(width: 340, child: menuList),
+              VerticalDivider(
+                width: 1,
+                thickness: 1,
+                color: scheme.outlineVariant.withValues(alpha: 0.4),
+              ),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: _buildDetail(_selected, embedded: true),
+                ),
+              ),
+            ],
+          );
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SizedBox(width: 340, child: menuList),
-        VerticalDivider(
-          width: 1,
-          thickness: 1,
-          color: scheme.outlineVariant.withValues(alpha: 0.4),
-        ),
-        Expanded(
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: _buildDetail(_selected, embedded: true),
-          ),
-        ),
-      ],
+    if (!widget.asStandalonePage) return body;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Administración')),
+      body: SafeArea(child: body),
     );
   }
 }

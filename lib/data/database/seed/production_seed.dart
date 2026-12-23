@@ -78,6 +78,7 @@ abstract final class ProductionSeed {
                 'Puedes realizar tu pago en *Efectivo* o mediante *Transferencia bancaria*:\n'
                 '{datos_bancarios}\n\n'
                 'Si pagas por transferencia, envíanos tu comprobante por este medio para confirmar tu pedido ✨',
+            targetModule: const Value(TemplateModule.ventas),
             updatedAt: now,
           ),
           MessageTemplatesCompanion.insert(
@@ -89,6 +90,7 @@ abstract final class ProductionSeed {
                 '*Saldo pendiente: {saldo}*\n'
                 'Próxima fecha de cobro: {fecha_cobro}\n\n'
                 '¡Gracias por tu confianza! 🌷',
+            targetModule: const Value(TemplateModule.cobros),
             updatedAt: now,
           ),
           MessageTemplatesCompanion.insert(
@@ -99,6 +101,7 @@ abstract final class ProductionSeed {
                 'Envío: {envio}\n'
                 '*Total pagado: {total}*\n\n'
                 '¡Muchas gracias por tu compra! ✨',
+            targetModule: const Value(TemplateModule.cobros),
             updatedAt: now,
           ),
           MessageTemplatesCompanion.insert(
@@ -114,6 +117,7 @@ abstract final class ProductionSeed {
                 'Puedes cancelar en *Efectivo* o mediante *Transferencia bancaria*:\n'
                 '{datos_bancarios}\n\n'
                 'Quedamos atentos, ¡muchas gracias! 🌷',
+            targetModule: const Value(TemplateModule.cobros),
             updatedAt: now,
           ),
           MessageTemplatesCompanion.insert(
@@ -131,6 +135,7 @@ abstract final class ProductionSeed {
                 'Puedes cancelar en *Efectivo* o mediante *Transferencia bancaria*:\n'
                 '{datos_bancarios}\n\n'
                 'Si realizas transferencia, envíanos tu comprobante por este medio ✨',
+            targetModule: const Value(TemplateModule.cobros),
             updatedAt: now,
           ),
         ];
@@ -222,6 +227,7 @@ abstract final class ProductionSeed {
                       'Puedes cancelar en *Efectivo* o mediante *Transferencia bancaria*:\n'
                       '{datos_bancarios}\n\n'
                       'Si realizas transferencia, envíanos tu comprobante por este medio ✨',
+                  targetModule: const Value(TemplateModule.cobros),
                   updatedAt: now,
                 ),
               );

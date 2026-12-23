@@ -283,9 +283,16 @@ class BackupService {
         restoredCount++;
       }
       for (final row in rowsOf('message_templates')) {
+        final normalized = Map<String, dynamic>.from(row);
+        normalized.putIfAbsent(
+          'targetModule',
+          () => MessageTemplateKey.defaultModuleFor(
+            (normalized['templateKey'] as String?) ?? '',
+          ),
+        );
         await _db
             .into(_db.messageTemplates)
-            .insert(MessageTemplateRow.fromJson(row));
+            .insert(MessageTemplateRow.fromJson(normalized));
         restoredCount++;
       }
       for (final row in rowsOf('bank_accounts')) {

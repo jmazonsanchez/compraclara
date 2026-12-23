@@ -1,4 +1,7 @@
+import '../../core/constants/app_constants.dart';
 import '../../data/database/app_database.dart';
+
+enum CollectionUrgency { overdue, today, upcoming }
 
 class CartLineInput {
   const CartLineInput({
@@ -98,17 +101,84 @@ class SaleWithDetails {
   final List<SaleInstallmentRow> installments;
 
   SaleInstallmentRow? get nextPendingInstallment => installments
-      .where((i) => i.status == 'PENDIENTE')
+      .where((i) => i.status == InstallmentStatus.pendiente)
       .firstOrNull;
 
+  /// Verdadero si la venta está activa y tiene saldo pendiente por cobrar
+  /// (incluye tanto diferidos/abonos como ventas de pago único en estado PENDIENTE).
+  bool get hasPendingCollection =>
+      sale.status != SaleStatus.cancelada &&
+      sale.balanceDueCents > 0 &&
+      (sale.status == SaleStatus.pendiente ||
+          sale.status == SaleStatus.enAbonos);
+
+  bool get isSinglePaymentPending =>
+      !sale.isInstallment &&
+      sale.status == SaleStatus.pendiente &&
+      sale.balanceDueCents > 0;
+
+  /// Fecha de cobro efectiva (ISO):
+  /// 1. Fecha de la próxima cuota pendiente (diferidos),
+  /// 2. `nextPaymentDate` de la venta (abonos sin cronograma),
+  /// 3. `saleDate` para ventas de pago único pendientes.
+  String get effectiveCollectionDateIso {
+    final pendingInst = nextPendingInstallment;
+    if (pendingInst != null) return pendingInst.dueDate;
+    if (sale.nextPaymentDate != null && sale.nextPaymentDate!.isNotEmpty) {
+      return sale.nextPaymentDate!;
+    }
+    return sale.saleDate;
+  }
+
+  /// Fecha de cobro normalizada al inicio del día local (para ordenar y comparar).
+  DateTime get effectiveCollectionDateLocal {
+    final parsed = DateTime.tryParse(effectiveCollectionDateIso)?.toLocal() ??
+        DateTime.now();
+    return DateTime(parsed.year, parsed.month, parsed.day);
+  }
+
+  /// Monto esperado en el próximo cobro (cuota más cercana o saldo pendiente total).
+  int get nextCollectionAmountCents {
+    final pendingInst = nextPendingInstallment;
+    if (pendingInst != null) {
+      return (pendingInst.amountCents - pendingInst.paidCents)
+          .clamp(0, pendingInst.amountCents);
+    }
+    return sale.balanceDueCents;
+  }
+
+  CollectionUrgency collectionUrgencyAt([DateTime? referenceNow]) {
+    final now = referenceNow ?? DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final due = effectiveCollectionDateLocal;
+    if (due.isBefore(today)) return CollectionUrgency.overdue;
+    if (due.isAtSameMomentAs(today)) return CollectionUrgency.today;
+    return CollectionUrgency.upcoming;
+  }
+
+  int daysUntilCollectionAt([DateTime? referenceNow]) {
+    final now = referenceNow ?? DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    return effectiveCollectionDateLocal.difference(today).inDays;
+  }
+
+  /// Ordena cobros pendientes por fecha de cobro más cercana primero
+  /// (vencidos -> hoy -> próximos; desempate por mayor saldo pendiente).
+  static int compareByClosestCollectionDate(
+    SaleWithDetails a,
+    SaleWithDetails b,
+  ) {
+    final cmpDate = a.effectiveCollectionDateLocal.compareTo(
+      b.effectiveCollectionDateLocal,
+    );
+    if (cmpDate != 0) return cmpDate;
+    final cmpBalance = b.sale.balanceDueCents.compareTo(a.sale.balanceDueCents);
+    if (cmpBalance != 0) return cmpBalance;
+    return a.sale.id.compareTo(b.sale.id);
+  }
+
   bool get isDueOrOverdue {
-    if (sale.nextPaymentDate == null) return false;
-    if (sale.status != 'EN_ABONOS' && sale.status != 'PENDIENTE') return false;
-    if (!sale.isInstallment) return false;
-    final due = DateTime.tryParse(sale.nextPaymentDate!)?.toLocal();
-    if (due == null) return false;
-    final now = DateTime.now();
-    final todayEnd = DateTime(now.year, now.month, now.day, 23, 59, 59);
-    return !due.isAfter(todayEnd);
+    if (!hasPendingCollection) return false;
+    return collectionUrgencyAt() != CollectionUrgency.upcoming;
   }
 }

@@ -17,15 +17,219 @@ import '../../data/providers/app_providers.dart';
 import '../../domain/models/sales_models.dart';
 import 'sale_form_screen.dart';
 
+enum SaleDetailContext { sales, collections }
+
+/// Diálogo reutilizable de WhatsApp/Telegram filtrado por módulo (`VENTAS` o `COBROS`).
+Future<void> showSaleWhatsAppDialog({
+  required BuildContext context,
+  required WidgetRef ref,
+  required SaleWithDetails detail,
+  required String targetModule,
+  SaleInstallmentRow? focusInstallment,
+  String? preferredTemplateKey,
+}) async {
+  final adminRepo = ref.read(adminRepositoryProvider);
+  final config = await adminRepo.getConfig();
+  final banks = await adminRepo.watchActiveBankAccounts().first;
+  final allTemplates = await adminRepo.watchMessageTemplates().first;
+  if (!context.mounted) return;
+
+  final templates = allTemplates
+      .where(
+        (t) =>
+            t.isActive &&
+            TemplateModule.matches(t.targetModule, targetModule),
+      )
+      .toList();
+
+  if (templates.isEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'No hay plantillas activas para ${TemplateModule.shortLabel(targetModule)}. '
+          'Configúralas en Administración > Plantillas y WhatsApp.',
+        ),
+      ),
+    );
+    return;
+  }
+
+  final defaultKey = preferredTemplateKey ??
+      (targetModule == TemplateModule.cobros
+          ? switch (detail.sale.status) {
+              SaleStatus.efectiva => MessageTemplateKey.saleEffective,
+              SaleStatus.enAbonos => MessageTemplateKey.paymentReminder,
+              _ => focusInstallment != null
+                  ? MessageTemplateKey.paymentReminder
+                  : (detail.sale.isInstallment
+                      ? MessageTemplateKey.installmentCommitment
+                      : MessageTemplateKey.paymentReminder),
+            }
+          : MessageTemplateKey.salePending);
+
+  var selectedKey = templates.any((t) => t.templateKey == defaultKey)
+      ? defaultKey
+      : templates.first.templateKey;
+  BankAccountRow? selectedBank =
+      banks.where((b) => b.isPrimary).firstOrNull ?? banks.firstOrNull;
+
+  String buildText(String key, BankAccountRow? bank) {
+    final tpl = templates.where((t) => t.templateKey == key).firstOrNull ??
+        templates.first;
+    return WhatsAppTemplateRenderer.render(
+      templateBody: tpl.body,
+      saleDetail: detail,
+      config: config,
+      primaryBank: bank,
+      focusInstallment: focusInstallment,
+    );
+  }
+
+  final msgCtrl = TextEditingController(
+    text: buildText(selectedKey, selectedBank),
+  );
+
+  final dialogTitle = targetModule == TemplateModule.cobros
+      ? 'Enviar mensaje de cobro'
+      : 'Enviar mensaje de venta';
+
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setModalState) => AlertDialog(
+        title: Text(dialogTitle),
+        content: SizedBox(
+          width: 500,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                DropdownButtonFormField<String>(
+                  key: ValueKey('wa_tpl_$selectedKey'),
+                  initialValue: selectedKey,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Plantilla de mensaje',
+                  ),
+                  items: [
+                    for (final t in templates)
+                      DropdownMenuItem(
+                        value: t.templateKey,
+                        child: Text(t.title, overflow: TextOverflow.ellipsis),
+                      ),
+                  ],
+                  onChanged: (v) {
+                    if (v == null) return;
+                    setModalState(() {
+                      selectedKey = v;
+                      msgCtrl.text = buildText(selectedKey, selectedBank);
+                    });
+                  },
+                ),
+                const SizedBox(height: 10),
+                if (banks.isNotEmpty) ...[
+                  DropdownButtonFormField<int?>(
+                    key: ValueKey('wa_bank_${selectedBank?.id}'),
+                    initialValue: selectedBank?.id,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Cuenta bancaria a incluir',
+                    ),
+                    items: [
+                      for (final b in banks)
+                        DropdownMenuItem<int?>(
+                          value: b.id,
+                          child: Text(
+                            '${b.bankName} (${b.accountType}) · ${b.accountNumber}',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                    ],
+                    onChanged: (id) {
+                      setModalState(() {
+                        selectedBank =
+                            banks.where((b) => b.id == id).firstOrNull;
+                        msgCtrl.text = buildText(selectedKey, selectedBank);
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                TextField(
+                  controller: msgCtrl,
+                  maxLines: 10,
+                  decoration: const InputDecoration(
+                    labelText: 'Vista previa del mensaje (editable)',
+                    alignLabelWithHint: true,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cerrar'),
+          ),
+          OutlinedButton.icon(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: msgCtrl.text));
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Mensaje copiado al portapapeles.'),
+                ),
+              );
+            },
+            icon: const Icon(Icons.copy_rounded, size: 18),
+            label: const Text('Copiar'),
+          ),
+          OutlinedButton.icon(
+            onPressed: () async {
+              final textToSend = msgCtrl.text;
+              Navigator.of(ctx).pop();
+              await ref.read(telegramServiceProvider).openAssistedChat(
+                    phoneCountryCode: detail.customer.phoneCountryCode,
+                    phoneNumber: detail.customer.phoneNumber ?? '',
+                    usernameOrNotes: detail.customer.notes,
+                    message: textToSend,
+                  );
+            },
+            icon: const Icon(Icons.send_rounded, size: 17),
+            label: const Text('Telegram'),
+          ),
+          FilledButton.icon(
+            onPressed: () async {
+              final textToSend = msgCtrl.text;
+              Navigator.of(ctx).pop();
+              await ref.read(whatsappServiceProvider).sendMessage(
+                    phoneCountryCode: detail.customer.phoneCountryCode,
+                    phoneNumber: detail.customer.phoneNumber ?? '',
+                    message: textToSend,
+                  );
+            },
+            icon: const Icon(Icons.chat_outlined, size: 18),
+            label: const Text('WhatsApp'),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 class SaleDetailView extends ConsumerStatefulWidget {
   const SaleDetailView({
     super.key,
     required this.saleId,
     this.embedded = false,
+    this.contextMode = SaleDetailContext.sales,
   });
 
   final int saleId;
   final bool embedded;
+  final SaleDetailContext contextMode;
 
   @override
   ConsumerState<SaleDetailView> createState() => _SaleDetailViewState();
@@ -255,176 +459,16 @@ class _SaleDetailViewState extends ConsumerState<SaleDetailView> {
     SaleInstallmentRow? focusInstallment,
     String? preferredTemplateKey,
   }) async {
-    final adminRepo = ref.read(adminRepositoryProvider);
-    final config = await adminRepo.getConfig();
-    final banks = await adminRepo.watchActiveBankAccounts().first;
-    final templates = await adminRepo.watchMessageTemplates().first;
-    if (!mounted) return;
-
-    final defaultKey = preferredTemplateKey ??
-        switch (detail.sale.status) {
-          SaleStatus.efectiva => MessageTemplateKey.saleEffective,
-          SaleStatus.enAbonos => MessageTemplateKey.paymentReminder,
-          _ => detail.sale.isInstallment
-              ? MessageTemplateKey.installmentCommitment
-              : MessageTemplateKey.salePending,
-        };
-
-    var selectedKey = templates.any((t) => t.templateKey == defaultKey)
-        ? defaultKey
-        : (templates.isNotEmpty
-            ? templates.first.templateKey
-            : MessageTemplateKey.salePending);
-    BankAccountRow? selectedBank =
-        banks.where((b) => b.isPrimary).firstOrNull ?? banks.firstOrNull;
-
-    String buildText(String key, BankAccountRow? bank) {
-      final tpl = templates.where((t) => t.templateKey == key).firstOrNull;
-      final body = tpl?.body ??
-          'Hola {cliente} 👋, ¡acabas de realizar tu compra en *{negocio}*!\n\n'
-              '{detalle}\n'
-              'Envío: {envio}\n'
-              '*Total a cancelar: {total}*\n\n'
-              'Puedes cancelar en *Efectivo* o *Transferencia bancaria*:\n'
-              '{datos_bancarios}';
-      return WhatsAppTemplateRenderer.render(
-        templateBody: body,
-        saleDetail: detail,
-        config: config,
-        primaryBank: bank,
-        focusInstallment: focusInstallment,
-      );
-    }
-
-    final msgCtrl = TextEditingController(
-      text: buildText(selectedKey, selectedBank),
-    );
-
-    await showDialog<void>(
+    final targetModule = widget.contextMode == SaleDetailContext.collections
+        ? TemplateModule.cobros
+        : TemplateModule.ventas;
+    await showSaleWhatsAppDialog(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => AlertDialog(
-          title: const Text('Enviar mensaje de venta'),
-          content: SizedBox(
-            width: 500,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (templates.isNotEmpty) ...[
-                    DropdownButtonFormField<String>(
-                      key: ValueKey('wa_tpl_$selectedKey'),
-                      initialValue: selectedKey,
-                      isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Plantilla de mensaje',
-                      ),
-                      items: [
-                        for (final t in templates)
-                          DropdownMenuItem(
-                            value: t.templateKey,
-                            child: Text(t.title, overflow: TextOverflow.ellipsis),
-                          ),
-                      ],
-                      onChanged: (v) {
-                        if (v == null) return;
-                        setModalState(() {
-                          selectedKey = v;
-                          msgCtrl.text = buildText(selectedKey, selectedBank);
-                        });
-                      },
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                  if (banks.isNotEmpty) ...[
-                    DropdownButtonFormField<int?>(
-                      key: ValueKey('wa_bank_${selectedBank?.id}'),
-                      initialValue: selectedBank?.id,
-                      isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Cuenta bancaria a incluir',
-                      ),
-                      items: [
-                        for (final b in banks)
-                          DropdownMenuItem<int?>(
-                            value: b.id,
-                            child: Text(
-                              '${b.bankName} (${b.accountType}) · ${b.accountNumber}',
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                      ],
-                      onChanged: (id) {
-                        setModalState(() {
-                          selectedBank =
-                              banks.where((b) => b.id == id).firstOrNull;
-                          msgCtrl.text = buildText(selectedKey, selectedBank);
-                        });
-                      },
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                  TextField(
-                    controller: msgCtrl,
-                    maxLines: 10,
-                    decoration: const InputDecoration(
-                      labelText: 'Vista previa del mensaje (editable)',
-                      alignLabelWithHint: true,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Cerrar'),
-            ),
-            OutlinedButton.icon(
-              onPressed: () async {
-                await Clipboard.setData(ClipboardData(text: msgCtrl.text));
-                if (!mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Mensaje copiado al portapapeles.'),
-                  ),
-                );
-              },
-              icon: const Icon(Icons.copy_rounded, size: 18),
-              label: const Text('Copiar'),
-            ),
-            OutlinedButton.icon(
-              onPressed: () async {
-                final textToSend = msgCtrl.text;
-                Navigator.of(ctx).pop();
-                await ref.read(telegramServiceProvider).openAssistedChat(
-                      phoneCountryCode: detail.customer.phoneCountryCode,
-                      phoneNumber: detail.customer.phoneNumber ?? '',
-                      usernameOrNotes: detail.customer.notes,
-                      message: textToSend,
-                    );
-              },
-              icon: const Icon(Icons.send_rounded, size: 17),
-              label: const Text('Telegram'),
-            ),
-            FilledButton.icon(
-              onPressed: () async {
-                final textToSend = msgCtrl.text;
-                Navigator.of(ctx).pop();
-                await ref.read(whatsappServiceProvider).sendMessage(
-                      phoneCountryCode: detail.customer.phoneCountryCode,
-                      phoneNumber: detail.customer.phoneNumber ?? '',
-                      message: textToSend,
-                    );
-              },
-              icon: const Icon(Icons.chat_outlined, size: 18),
-              label: const Text('WhatsApp'),
-            ),
-          ],
-        ),
-      ),
+      ref: ref,
+      detail: detail,
+      targetModule: targetModule,
+      focusInstallment: focusInstallment,
+      preferredTemplateKey: preferredTemplateKey,
     );
   }
 
@@ -597,8 +641,16 @@ class _SaleDetailViewState extends ConsumerState<SaleDetailView> {
   @override
   Widget build(BuildContext context) {
     final allAsync = ref.watch(allSalesDetailsProvider);
+    final allTemplates =
+        ref.watch(messageTemplatesProvider).asData?.value ?? const [];
     final hideAmounts = ref.watch(privacyHideAmountsProvider);
     final scheme = Theme.of(context).colorScheme;
+    final isCollections = widget.contextMode == SaleDetailContext.collections;
+    final currentModule =
+        isCollections ? TemplateModule.cobros : TemplateModule.ventas;
+    final hasModuleTemplates = allTemplates.any(
+      (t) => t.isActive && TemplateModule.matches(t.targetModule, currentModule),
+    );
 
     final detail = allAsync.asData?.value
         .where((s) => s.sale.id == widget.saleId)
@@ -646,18 +698,20 @@ class _SaleDetailViewState extends ConsumerState<SaleDetailView> {
                   'Fecha: ${DateFormatter.formatIsoDate(s.saleDate)} · Método: ${s.paymentMethodSummary}',
                   style: TextStyle(color: scheme.onSurfaceVariant),
                 ),
-                if (s.isInstallment && s.nextPaymentDate != null)
+                if (detail.hasPendingCollection)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: Text(
-                      'Próxima fecha de cobro: ${DateFormatter.formatIsoDate(s.nextPaymentDate)}',
+                      s.isInstallment
+                          ? 'Próxima fecha de cobro: ${DateFormatter.formatIsoDate(detail.effectiveCollectionDateIso)}'
+                          : 'Fecha de cobro (pago único): ${DateFormatter.formatIsoDate(detail.effectiveCollectionDateIso)}',
                       style: TextStyle(
                         color: scheme.primary,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
-                if (isActive) ...[
+                if (isActive && !isCollections) ...[
                   const SizedBox(height: 10),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
@@ -686,13 +740,25 @@ class _SaleDetailViewState extends ConsumerState<SaleDetailView> {
                     },
                   ),
                 ],
+                if (isActive && isCollections) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'Entrega: ${DeliveryStatus.label(s.deliveryStatus)}'
+                    '${s.deliveredAt != null ? ' (${DateFormatter.formatIsoDate(s.deliveredAt)})' : ''}',
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodySmall
+                        ?.copyWith(color: scheme.onSurfaceVariant),
+                  ),
+                ],
                 const SizedBox(height: 10),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    if (s.status == SaleStatus.pendiente ||
-                        s.status == SaleStatus.enAbonos)
+                    if (isCollections &&
+                        (s.status == SaleStatus.pendiente ||
+                            s.status == SaleStatus.enAbonos))
                       FilledButton.icon(
                         onPressed: () => _openRegisterPaymentDialog(detail),
                         icon: const Icon(Icons.payments_outlined, size: 18),
@@ -702,7 +768,7 @@ class _SaleDetailViewState extends ConsumerState<SaleDetailView> {
                               : 'Confirmar pago',
                         ),
                       ),
-                    if (s.status == SaleStatus.pendiente)
+                    if (!isCollections && s.status == SaleStatus.pendiente)
                       FilledButton.tonalIcon(
                         onPressed: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
@@ -712,22 +778,28 @@ class _SaleDetailViewState extends ConsumerState<SaleDetailView> {
                         icon: const Icon(Icons.edit_outlined, size: 18),
                         label: const Text('Editar'),
                       ),
-                    FilledButton.tonalIcon(
-                      onPressed: () => _sendWhatsApp(detail),
-                      icon: const Icon(Icons.chat_outlined, size: 18),
-                      label: const Text('WhatsApp'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () => _shareReceipt(detail, asPng: true),
-                      icon: const Icon(Icons.image_outlined, size: 18),
-                      label: const Text('Nota PNG'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () => _shareReceipt(detail, asPng: false),
-                      icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
-                      label: const Text('Nota PDF'),
-                    ),
-                    if (isActive)
+                    if (hasModuleTemplates)
+                      FilledButton.tonalIcon(
+                        onPressed: () => _sendWhatsApp(detail),
+                        icon: const Icon(Icons.chat_outlined, size: 18),
+                        label: const Text('WhatsApp'),
+                      ),
+                    if (!isCollections) ...[
+                      OutlinedButton.icon(
+                        onPressed: () => _shareReceipt(detail, asPng: true),
+                        icon: const Icon(Icons.image_outlined, size: 18),
+                        label: const Text('Nota PNG'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => _shareReceipt(detail, asPng: false),
+                        icon: const Icon(
+                          Icons.picture_as_pdf_outlined,
+                          size: 18,
+                        ),
+                        label: const Text('Nota PDF'),
+                      ),
+                    ],
+                    if (!isCollections && isActive)
                       TextButton.icon(
                         onPressed: () => _confirmCancel(detail),
                         icon: Icon(
@@ -894,38 +966,43 @@ class _SaleDetailViewState extends ConsumerState<SaleDetailView> {
                                   label: const Text('Pagado'),
                                   backgroundColor: scheme.tertiaryContainer,
                                 )
-                              : Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    if (isActive)
-                                      IconButton(
-                                        tooltip:
-                                            'Recordar esta cuota por WhatsApp',
-                                        onPressed: () => _sendWhatsApp(
-                                          detail,
-                                          focusInstallment: inst,
-                                          preferredTemplateKey:
-                                              MessageTemplateKey
-                                                  .paymentReminder,
+                              : (isCollections && isActive
+                                  ? Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (hasModuleTemplates)
+                                          IconButton(
+                                            tooltip:
+                                                'Recordar esta cuota por WhatsApp',
+                                            onPressed: () => _sendWhatsApp(
+                                              detail,
+                                              focusInstallment: inst,
+                                              preferredTemplateKey:
+                                                  MessageTemplateKey
+                                                      .paymentReminder,
+                                            ),
+                                            icon: const Icon(
+                                              Icons.chat_outlined,
+                                              size: 20,
+                                            ),
+                                          ),
+                                        FilledButton.tonal(
+                                          onPressed: () =>
+                                              _openRegisterPaymentDialog(
+                                            detail,
+                                            suggestedAmountCents: pendingCents,
+                                            suggestedNote:
+                                                'Cuota ${inst.installmentNumber}/${detail.installments.length}',
+                                          ),
+                                          child: const Text('Cobrar'),
                                         ),
-                                        icon: const Icon(
-                                          Icons.chat_outlined,
-                                          size: 20,
-                                        ),
-                                      ),
-                                    if (isActive)
-                                      FilledButton.tonal(
-                                        onPressed: () =>
-                                            _openRegisterPaymentDialog(
-                                          detail,
-                                          suggestedAmountCents: pendingCents,
-                                          suggestedNote:
-                                              'Cuota ${inst.installmentNumber}/${detail.installments.length}',
-                                        ),
-                                        child: const Text('Cobrar'),
-                                      ),
-                                  ],
-                                ),
+                                      ],
+                                    )
+                                  : Chip(
+                                      label: const Text('Pendiente'),
+                                      backgroundColor:
+                                          scheme.secondaryContainer,
+                                    )),
                         );
                       },
                     ),
@@ -985,13 +1062,14 @@ class _SaleDetailViewState extends ConsumerState<SaleDetailView> {
                                     ),
                                     icon: const Icon(Icons.zoom_in_rounded),
                                   ),
-                                IconButton(
-                                  tooltip: 'Reemplazar comprobante',
-                                  onPressed: () => _replaceReceipt(pay),
-                                  icon: const Icon(
-                                    Icons.image_search_outlined,
+                                if (isCollections)
+                                  IconButton(
+                                    tooltip: 'Reemplazar comprobante',
+                                    onPressed: () => _replaceReceipt(pay),
+                                    icon: const Icon(
+                                      Icons.image_search_outlined,
+                                    ),
                                   ),
-                                ),
                               ],
                             )
                           : null,
@@ -1005,7 +1083,11 @@ class _SaleDetailViewState extends ConsumerState<SaleDetailView> {
 
     if (widget.embedded) return body;
     return Scaffold(
-      appBar: AppBar(title: Text('Venta ${s.saleCode}')),
+      appBar: AppBar(
+        title: Text(
+          isCollections ? 'Cobro · ${s.saleCode}' : 'Venta ${s.saleCode}',
+        ),
+      ),
       body: SafeArea(child: body),
     );
   }

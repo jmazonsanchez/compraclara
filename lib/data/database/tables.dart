@@ -77,6 +77,9 @@ class MessageTemplates extends Table {
   TextColumn get templateKey => text().unique()();
   TextColumn get title => text()();
   TextColumn get body => text()();
+  TextColumn get targetModule => text()
+      .withDefault(const Constant('COBROS'))
+      .check(targetModule.isIn(const ['VENTAS', 'COBROS', 'AMBOS']))();
   BoolColumn get isActive => boolean().withDefault(const Constant(true))();
   TextColumn get updatedAt => text()();
 }

@@ -396,22 +396,82 @@ class AdminRepository {
         .watch();
   }
 
+  Future<int> createMessageTemplate({
+    required String title,
+    required String body,
+    required String targetModule,
+    bool isActive = true,
+  }) async {
+    final cleanTitle = title.trim();
+    final cleanBody = body.trim();
+    if (cleanTitle.isEmpty) {
+      throw ArgumentError('El título de la plantilla es obligatorio.');
+    }
+    if (cleanBody.isEmpty) {
+      throw ArgumentError('El cuerpo del mensaje es obligatorio.');
+    }
+    if (!TemplateModule.all.contains(targetModule)) {
+      throw ArgumentError('Módulo de plantilla inválido.');
+    }
+    final now = DateFormatter.nowIsoUtc();
+    final key =
+        'CUSTOM_${_uuid.v4().replaceAll('-', '').substring(0, 12).toUpperCase()}';
+    return _db.into(_db.messageTemplates).insert(
+          MessageTemplatesCompanion.insert(
+            templateKey: key,
+            title: cleanTitle,
+            body: cleanBody,
+            targetModule: Value(targetModule),
+            isActive: Value(isActive),
+            updatedAt: now,
+          ),
+        );
+  }
+
   Future<void> updateMessageTemplate({
     required int id,
     required String title,
     required String body,
+    required String targetModule,
     required bool isActive,
   }) async {
+    final cleanTitle = title.trim();
+    final cleanBody = body.trim();
+    if (cleanTitle.isEmpty) {
+      throw ArgumentError('El título de la plantilla es obligatorio.');
+    }
+    if (cleanBody.isEmpty) {
+      throw ArgumentError('El cuerpo del mensaje es obligatorio.');
+    }
+    if (!TemplateModule.all.contains(targetModule)) {
+      throw ArgumentError('Módulo de plantilla inválido.');
+    }
     final now = DateFormatter.nowIsoUtc();
     await (_db.update(_db.messageTemplates)..where((t) => t.id.equals(id)))
         .write(
       MessageTemplatesCompanion(
-        title: Value(title.trim()),
-        body: Value(body.trim()),
+        title: Value(cleanTitle),
+        body: Value(cleanBody),
+        targetModule: Value(targetModule),
         isActive: Value(isActive),
         updatedAt: Value(now),
       ),
     );
+  }
+
+  Future<void> deleteMessageTemplate(int id) async {
+    final target = await (_db.select(
+      _db.messageTemplates,
+    )..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    if (target == null) return;
+    if (MessageTemplateKey.isBuiltIn(target.templateKey)) {
+      throw StateError(
+        'Las plantillas base no se pueden eliminar; puedes desactivarlas o cambiar su módulo.',
+      );
+    }
+    await (_db.delete(_db.messageTemplates)..where((t) => t.id.equals(id)))
+        .go();
   }
 
   // ======================== PAPELERA (TRASH) ========================

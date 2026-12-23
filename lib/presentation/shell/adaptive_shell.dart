@@ -6,6 +6,7 @@ import '../../core/constants/app_constants.dart';
 import '../../core/utils/responsive.dart';
 import '../../data/providers/app_providers.dart';
 import '../admin/admin_hub_screen.dart';
+import '../collections/collections_screen.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../home/home_screen.dart';
 import '../purchases/purchases_screen.dart';
@@ -41,14 +42,14 @@ const List<AppSectionItem> kAppSections = [
     selectedIcon: Icons.point_of_sale_rounded,
   ),
   AppSectionItem(
+    label: 'Cobros',
+    icon: Icons.request_quote_outlined,
+    selectedIcon: Icons.request_quote_rounded,
+  ),
+  AppSectionItem(
     label: 'Dashboard',
     icon: Icons.pie_chart_outline_rounded,
     selectedIcon: Icons.pie_chart_rounded,
-  ),
-  AppSectionItem(
-    label: 'Admin',
-    icon: Icons.tune_outlined,
-    selectedIcon: Icons.tune_rounded,
   ),
 ];
 
@@ -110,9 +111,13 @@ class _AdaptiveShellState extends ConsumerState<AdaptiveShell> {
 
   @override
   Widget build(BuildContext context) {
-    final currentIndex = ref.watch(navIndexProvider);
+    final currentIndex =
+        ref.watch(navIndexProvider).clamp(0, kAppSections.length - 1);
     final hideAmounts = ref.watch(privacyHideAmountsProvider);
     final config = ref.watch(businessConfigStreamProvider).asData?.value;
+    final allSales = ref.watch(allSalesDetailsProvider).asData?.value ?? const [];
+    final urgentCollectionsCount =
+        allSales.where((s) => s.isDueOrOverdue).length;
     final windowSize = Responsive.sizeOf(context);
     final useRail = windowSize != AppWindowSize.compact;
     final extendedRail = windowSize == AppWindowSize.expanded;
@@ -121,9 +126,19 @@ class _AdaptiveShellState extends ConsumerState<AdaptiveShell> {
       0 => const HomeScreen(),
       1 => const PurchasesScreen(),
       2 => const SalesScreen(),
-      3 => const DashboardScreen(),
-      _ => const AdminHubScreen(),
+      3 => const CollectionsScreen(),
+      _ => const DashboardScreen(),
     };
+
+    Widget buildNavIcon(int index, IconData iconData) {
+      if (index == 3 && urgentCollectionsCount > 0) {
+        return Badge.count(
+          count: urgentCollectionsCount,
+          child: Icon(iconData),
+        );
+      }
+      return Icon(iconData);
+    }
 
     final brandTitle = (config?.companyName.isNotEmpty ?? false)
         ? config!.companyName
@@ -168,6 +183,17 @@ class _AdaptiveShellState extends ConsumerState<AdaptiveShell> {
               ),
             ),
           ),
+          Tooltip(
+            message: 'Administración',
+            child: IconButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const AdminHubScreen(asStandalonePage: true),
+                ),
+              ),
+              icon: const Icon(Icons.tune_rounded),
+            ),
+          ),
           const SizedBox(width: 6),
         ],
       ),
@@ -193,11 +219,14 @@ class _AdaptiveShellState extends ConsumerState<AdaptiveShell> {
                           onDestinationSelected: (idx) =>
                               ref.read(navIndexProvider.notifier).setIndex(idx),
                           destinations: [
-                            for (final item in kAppSections)
+                            for (var i = 0; i < kAppSections.length; i++)
                               NavigationRailDestination(
-                                icon: Icon(item.icon),
-                                selectedIcon: Icon(item.selectedIcon),
-                                label: Text(item.label),
+                                icon: buildNavIcon(i, kAppSections[i].icon),
+                                selectedIcon: buildNavIcon(
+                                  i,
+                                  kAppSections[i].selectedIcon,
+                                ),
+                                label: Text(kAppSections[i].label),
                               ),
                           ],
                         ),
@@ -232,11 +261,14 @@ class _AdaptiveShellState extends ConsumerState<AdaptiveShell> {
               onDestinationSelected: (idx) =>
                   ref.read(navIndexProvider.notifier).setIndex(idx),
               destinations: [
-                for (final item in kAppSections)
+                for (var i = 0; i < kAppSections.length; i++)
                   NavigationDestination(
-                    icon: Icon(item.icon),
-                    selectedIcon: Icon(item.selectedIcon),
-                    label: item.label,
+                    icon: buildNavIcon(i, kAppSections[i].icon),
+                    selectedIcon: buildNavIcon(
+                      i,
+                      kAppSections[i].selectedIcon,
+                    ),
+                    label: kAppSections[i].label,
                   ),
               ],
             ),

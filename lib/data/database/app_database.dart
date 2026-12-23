@@ -30,7 +30,7 @@ class AppDatabase extends _$AppDatabase {
       : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -44,6 +44,17 @@ class AppDatabase extends _$AppDatabase {
             await customStatement(
               'CREATE INDEX IF NOT EXISTS idx_sale_installments_sale '
               'ON sale_installments(sale_id, installment_number)',
+            );
+          }
+          if (from < 3) {
+            await m.addColumn(messageTemplates, messageTemplates.targetModule);
+            await customStatement(
+              "UPDATE message_templates SET target_module = 'VENTAS' "
+              "WHERE template_key = 'SALE_PENDING'",
+            );
+            await customStatement(
+              "UPDATE message_templates SET target_module = 'COBROS' "
+              "WHERE template_key != 'SALE_PENDING'",
             );
           }
         },

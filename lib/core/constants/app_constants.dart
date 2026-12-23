@@ -1,8 +1,8 @@
 /// Constantes de dominio y valores válidos para columnas CHECK en SQLite.
 abstract final class AppConstants {
   static const String appName = 'Compra Clara';
-  static const String appVersion = '1.4.0';
-  static const String appBuildNumber = '7';
+  static const String appVersion = '1.5.0';
+  static const String appBuildNumber = '8';
   static const String appFullVersion = 'v$appVersion (Build $appBuildNumber)';
   static const int maxInstallments = 6;
   static const String defaultCurrencyCode = 'USD';
@@ -99,12 +99,52 @@ abstract final class OrderDiscountType {
   static const List<String> all = [none, fixed, percent];
 }
 
+abstract final class TemplateModule {
+  static const String ventas = 'VENTAS';
+  static const String cobros = 'COBROS';
+  static const String ambos = 'AMBOS';
+
+  static const List<String> all = [ventas, cobros, ambos];
+
+  static String label(String module) => switch (module) {
+        ventas => 'Ventas',
+        cobros => 'Cobros',
+        ambos => 'Ambos (Ventas y Cobros)',
+        _ => module,
+      };
+
+  static String shortLabel(String module) => switch (module) {
+        ventas => 'Ventas',
+        cobros => 'Cobros',
+        ambos => 'Ambos',
+        _ => module,
+      };
+
+  static bool matches(String templateModule, String targetModule) =>
+      templateModule == ambos || templateModule == targetModule;
+}
+
 abstract final class MessageTemplateKey {
   static const String salePending = 'SALE_PENDING';
   static const String salePartialConfirm = 'SALE_PARTIAL_CONFIRM';
   static const String saleEffective = 'SALE_EFFECTIVE';
   static const String paymentReminder = 'PAYMENT_REMINDER';
   static const String installmentCommitment = 'INSTALLMENT_COMMITMENT';
+
+  static const Set<String> builtInKeys = {
+    salePending,
+    salePartialConfirm,
+    saleEffective,
+    paymentReminder,
+    installmentCommitment,
+  };
+
+  static bool isBuiltIn(String key) => builtInKeys.contains(key);
+
+  static String defaultModuleFor(String key) => switch (key) {
+        salePending => TemplateModule.ventas,
+        _ => TemplateModule.cobros,
+      };
 }
 
 abstract final class InstallmentStatus {

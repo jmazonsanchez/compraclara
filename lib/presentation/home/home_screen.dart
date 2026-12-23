@@ -6,6 +6,7 @@ import '../../core/utils/currency_formatter.dart';
 import '../../core/utils/date_formatter.dart';
 import '../../core/utils/responsive.dart';
 import '../../data/providers/app_providers.dart';
+import '../../domain/models/sales_models.dart';
 import '../admin/backup_screen.dart';
 import '../catalog/catalog_builder_screen.dart';
 import '../purchases/purchase_detail_screen.dart';
@@ -70,7 +71,8 @@ class HomeScreen extends ConsumerWidget {
       }
     }
 
-    final dueInstallments = allSales.where((s) => s.isDueOrOverdue).toList();
+    final dueInstallments = allSales.where((s) => s.isDueOrOverdue).toList()
+      ..sort(SaleWithDetails.compareByClosestCollectionDate);
     final toDeliver = allSales
         .where(
           (s) =>
@@ -112,7 +114,8 @@ class HomeScreen extends ConsumerWidget {
           hideAmount: hideAmounts,
         ),
         sublabel:
-            '${pendingConfirm.length} pend. · ${dueInstallments.length} cobro(s) hoy',
+            '${pendingConfirm.length} pend. · ${dueInstallments.length} cobro(s) hoy · Ver Cobros',
+        onTap: () => ref.read(navIndexProvider.notifier).setIndex(3),
       ),
     ];
 
@@ -264,15 +267,26 @@ class HomeScreen extends ConsumerWidget {
               ),
               if (dueInstallments.isNotEmpty) ...[
                 const SizedBox(height: 16),
-                Text(
-                  'Agenda de Cobros (Hoy y Vencidos · ${dueInstallments.length})',
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w700),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Agenda de Cobros (Hoy y Vencidos · ${dueInstallments.length})',
+                        style: Theme.of(context)
+                            .textTheme
+                            .titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () =>
+                          ref.read(navIndexProvider.notifier).setIndex(3),
+                      child: const Text('Ver todos'),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 8),
-                for (final item in dueInstallments)
+                for (final item in dueInstallments.take(5))
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Card(
@@ -287,13 +301,15 @@ class HomeScreen extends ConsumerWidget {
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                         subtitle: Text(
-                          'Cobro: ${DateFormatter.formatIsoDate(item.sale.nextPaymentDate)} · Saldo: ${CurrencyFormatter.formatCents(item.sale.balanceDueCents, hideAmount: hideAmounts)}',
+                          'Cobro: ${DateFormatter.formatIsoDate(item.effectiveCollectionDateIso)} · Saldo: ${CurrencyFormatter.formatCents(item.sale.balanceDueCents, hideAmount: hideAmounts)}',
                         ),
                         trailing: const Icon(Icons.chevron_right_rounded),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
-                            builder: (_) =>
-                                SaleDetailView(saleId: item.sale.id),
+                            builder: (_) => SaleDetailView(
+                              saleId: item.sale.id,
+                              contextMode: SaleDetailContext.collections,
+                            ),
                           ),
                         ),
                       ),
@@ -403,56 +419,62 @@ class _HomeKpiCard extends StatelessWidget {
     required this.label,
     required this.value,
     required this.sublabel,
+    this.onTap,
   });
 
   final IconData icon;
   final String label;
   final String value;
   final String sublabel;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Card(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 118),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  Icon(icon, size: 19, color: scheme.primary),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      label,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context)
-                          .textTheme
-                          .labelLarge
-                          ?.copyWith(color: scheme.onSurfaceVariant),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 118),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    Icon(icon, size: 19, color: scheme.primary),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        label,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context)
+                            .textTheme
+                            .labelLarge
+                            ?.copyWith(color: scheme.onSurfaceVariant),
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              Text(
-                value,
-                style: Theme.of(context)
-                    .textTheme
-                    .headlineSmall
-                    ?.copyWith(fontWeight: FontWeight.w800),
-              ),
-              Text(
-                sublabel,
-                style: Theme.of(context)
-                    .textTheme
-                    .bodySmall
-                    ?.copyWith(color: scheme.onSurfaceVariant),
-              ),
-            ],
+                  ],
+                ),
+                Text(
+                  value,
+                  style: Theme.of(context)
+                      .textTheme
+                      .headlineSmall
+                      ?.copyWith(fontWeight: FontWeight.w800),
+                ),
+                Text(
+                  sublabel,
+                  style: Theme.of(context)
+                      .textTheme
+                      .bodySmall
+                      ?.copyWith(color: scheme.onSurfaceVariant),
+                ),
+              ],
+            ),
           ),
         ),
       ),

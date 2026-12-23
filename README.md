@@ -1,9 +1,9 @@
 # Compra Clara
 
-![Versión](https://img.shields.io/badge/Versi%C3%B3n-v1.4.0%20(Build%207)-0095C8)
+![Versión](https://img.shields.io/badge/Versi%C3%B3n-v1.5.0%20(Build%208)-0095C8)
 ![Flutter](https://img.shields.io/badge/Flutter-3.50%2B-02569B?logo=flutter&logoColor=white)
 ![Dart](https://img.shields.io/badge/Dart-3.14%2B-0175C2?logo=dart&logoColor=white)
-![SQLite](https://img.shields.io/badge/SQLite-Drift%20(12%20tablas%20%7C%20v2)-003B57?logo=sqlite&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-Drift%20(12%20tablas%20%7C%20v3)-003B57?logo=sqlite&logoColor=white)
 ![Offline-First](https://img.shields.io/badge/Arquitectura-100%25%20Offline--First-00B88A)
 ![Moneda](https://img.shields.io/badge/Moneda-USD%20(%24)-6F59A8)
 ![Plataformas](https://img.shields.io/badge/Plataformas-Android%20%7C%20iOS%20%7C%20Web-F2543B)
@@ -82,7 +82,7 @@ A diferencia de sistemas de inventario tradicionales que mezclan toda la mercade
 - **Privacidad comercial:** jamás expone costos de compra, solo precios de venta.
 - **Compartir producto individual:** adjunta todas las fotos del producto junto con descripción y precio listo para WhatsApp.
 
-### Ventas Multi-Stock, Diferidos (hasta 6 cuotas) y Comprobantes
+### Ventas Multi-Stock, Diferidos (hasta 6 cuotas) y Nota de Venta
 - **Buscador rápido multi-stock:** agrega en un mismo carrito productos de distintos ingresos de stock `HABILITADOS`.
 - **Negociación y descuentos:** modifica el precio unitario por ítem o aplica descuentos por ítem o globales (`$` o `%`) con prorrateo exacto al centavo entre stocks.
 - **Advertencia visual bajo costo:** alerta clara con pérdida estimada si el precio negociado cae debajo del costo.
@@ -93,30 +93,32 @@ A diferencia de sistemas de inventario tradicionales que mezclan toda la mercade
   - El switch `Pago por partes / Diferidos` se habilita si todos los stocks del carrito permiten abonos.
   - Permite definir **hasta 6 diferidos**, cada uno con su **Fecha de cobro (`dd-mm-AAAA`)** y **Monto (`$`)**, más botón **`Dividir igual`** para repartir el total exacto sin perder centavos.
   - **Validación estricta en tiempo real:** muestra si la suma cuadra exacto o cuánto falta/sobra y **bloquea el guardado** si la suma de todos los diferidos no es igual al total de la venta.
-  - En el **Detalle de Venta** muestra el **Cronograma de Diferidos** con estado (`Pendiente` / `Pagado`), botón **`Cobrar`** directo por cuota (actualiza automáticamente la próxima fecha y recordatorio) y botón **`WhatsApp`** por cada cuota.
-- **Modal editable de WhatsApp (`Enviar mensaje de venta`):**
-  - Selector de plantilla + selector de cuenta bancaria + vista previa editable + botones **Copiar** y **WhatsApp**.
-  - Incluye plantilla **`Venta de Producto (Resumen y Pago)`** (indicando compra realizada, detalle, subtotal, descuento, envío, total, pago en Efectivo o Transferencia y datos completos de cuenta bancaria: Banco, Tipo de cuenta, Número, Titular y Cédula/RUC), **`Compromiso de Pago / Diferidos`** y **`Recordatorio de Cobro de Abono`** con la fecha y el monto comprometido de la cuota.
-- **Pagos efectivos y comprobantes:** Efectivo o Transferencia (exige foto de comprobante comprimida, visible con zoom y reemplazable sin anular la venta).
-- **Estado de entrega independiente (`Por Entregar` ↔ `Entregado`)** y **Notas de Venta visuales (PNG y PDF A5)**.
-- **Edición y Anulación:** edita ventas en estado `Pendiente`; anular cualquier venta activa devuelve el stock atómicamente, anula pagos y cancela recordatorios.
+- **Separación clara de responsabilidades:** desde **Ventas** gestionas edición (en `Pendiente`), entrega (`Por Entregar` ↔ `Entregado`), **WhatsApp** filtrado a plantillas de *Ventas*, **Notas de Venta (PNG y PDF A5)** y anulación con devolución atómica de stock.
 
-### Dashboard Dinámico y Reportes
-- Filtro por **Ingreso de Stock Habilitado** + opción **`Incluir completados`**.
-- **Recuperación de Inversión (Punto de Equilibrio):** barra visual con `%` recuperado, monto faltante o utilidad libre acumulada.
-- **Ganancia Total Aproximada y `% Ganado`:**
-  - Tarjeta destacada que calcula la **ganancia total aproximada al vender el 100% del stock** (contemplando ventas efectivas, reservas vigentes, stock restante a precio de venta, descuentos, salidas sin venta y gastos adicionales).
-  - Muestra en grande el **`% ganado`** hasta hoy con barra visual de avance, ganancia neta actual vs. meta proyectada, venta total estimada y rentabilidad estimada (`%`).
-- **KPIs completos:** Inversión Total, Ventas Efectivas, Ganancia Neta (`% ganado` + `% margen`), Por Cobrar / Abonos, Envíos Aparte, Stock Restante, Salidas sin venta y Efectivo vs. Transferencia.
-- **Gráficas 100% offline (`fl_chart`):** donut de inventario, barras por método de pago y unidades vendidas por género.
-- **Exportación de Cierre:** reporte en **PDF** y **CSV/Excel** (UTF-8 con BOM).
+### Cobros Pendientes (Módulo Independiente)
+- Lista centralizada de **todos los cobros pendientes** (tanto diferidos/abonos como ventas de pago único en estado `PENDIENTE`), mostrando **1 fila por venta** ordenada automáticamente por **fecha de cobro más cercana** (vencidos → hoy → próximos).
+- Cada fila muestra **nombre del cliente**, **valor pendiente** (con próxima cuota cuando aplica), **fecha de cobro** con badge de urgencia (`Vencido`, `Cobrar hoy`, `Mañana` / `En X días`) y botón rápido de **WhatsApp**.
+- Incluye **badge de urgencias** en la barra de navegación, resumen superior de **Total pendiente por cobrar**, buscador y filtros (`Todos`, `Vencidos y Hoy`, `Diferidos`, `Pago único`).
+- Al tocar un cobro se abre el detalle completo de la compra en modo **Cobros**: botones exclusivos para **`Registrar abono` / `Confirmar pago`**, cobro directo por cuota en el cronograma, reemplazo de comprobantes de transferencia y botón **WhatsApp** filtrado a las plantillas asignadas a **Cobros** (o *Ambos*).
+
+### Dashboard Ejecutivo (General y Por Stock)
+- **Dos modos claros:** **`General`** por defecto (visión consolidada de todos los stocks activos, con opción *Incluir completados*) y **`Por Stock`** (detalle por lote individual + exportación **PDF** y **CSV/Excel**).
+- **4 KPIs esenciales en grilla 2×2:** *Ventas Efectivas*, *Ganancia Neta* (con badge `% ganado` y meta aprox.), *Por Cobrar* (acceso directo a Cobros con alerta de vencidos) e *Inversión Total* (con unidades disponibles).
+- **Avance Financiero compacto:** barras de *Recuperación de inversión (%)* y *Ganancia lograda vs. proyectada (%)*.
+- **4 gráficas visuales 100% offline (`fl_chart`):**
+  1. **Evolución de Ventas vs. Cobros** (con selector **`7d`**, **`30d`**, **`3m`** por defecto y **`6m`**).
+  2. **Comparativa por Stock** (Invertido vs. Ventas vs. Ganancia neta por lote, con acceso directo a cada stock; y *Balance del Stock* en vista individual).
+  3. **Salud de Cobros y Caja** (donut con `% cobrado` al centro: Efectivo, Transferencia, Al día y Vencido).
+  4. **Avance de Inventario** (donut con `% vendido` al centro: Vendidas, Reservadas, Disponibles y Salidas).
+- **Desglose detallado desplegable** (cerrado por defecto para mantener la pantalla limpia) con métricas secundarias, distribución por género y exportación de reportes.
 
 ### Administración
 - **Perfil de la Empresa:** logo, nombre, país/prefijo WhatsApp, teléfono, dirección, redes sociales y mensaje de agradecimiento.
 - **Apariencia y Temas Pastel:** modo Claro / Oscuro / Auto + 8 temas pastel.
 - **Seguridad y Privacidad:** PIN, biometría, auto-bloqueo, recuperación local y Modo Privacidad.
 - **Categorías**, **Cuentas Bancarias** (con cuenta `Principal` y `Copiar datos`), **Directorio de Clientes**.
-- **Plantillas y WhatsApp:** **5 plantillas editables** con **20 variables dinámicas** (`{negocio}`, `{cliente}`, `{detalle}`, `{subtotal}`, `{descuento}`, `{envio}`, `{total}`, `{abonado}`, `{saldo}`, `{fecha_cobro}`, `{fecha_compromiso}`, `{monto_compromiso}`, `{numero_cuota}`, `{cronograma_diferidos}`, `{datos_bancarios}`, `{banco}`, `{tipo_cuenta}`, `{numero_cuenta}`, `{titular}`, `{cedula}`) + arquitectura lista para WhatsApp Cloud API (Fase 2).
+- **Plantillas y WhatsApp:** creación de **plantillas personalizadas (`+ Nueva`)**, edición y eliminación segura, con **selector de módulo (`Ventas`, `Cobros` o `Ambos`)** para filtrar automáticamente el botón de WhatsApp en cada pantalla, **20 variables dinámicas** y arquitectura lista para WhatsApp Cloud API (Fase 2).
+- **Acceso rápido desde el encabezado:** el botón de **Administración (`⚙️`)** está disponible siempre en la barra superior, manteniendo 5 pestañas limpias en la barra inferior (`Inicio`, `Stock`, `Ventas`, `Cobros`, `Dashboard`).
 - **Telegram (Bot, Canal y Chat Asistido):** configuración guiada de `@BotFather` (Bot Token cifrado en `flutter_secure_storage`), **autodetección automática de `Chat ID`**, botón `Probar conexión`, envío directo de **backups `.zip`** a Telegram (manual y automático), publicación de **Catálogo PDF y álbumes de productos** al canal/grupo, **alertas automáticas de ventas/abonos**, **resumen diario** desde Inicio y **Telegram Asistido (`t.me`)** para clientes desde Detalle de Venta.
 - **Papelera:** restauración segura de registros eliminados lógicamente.
 - **Backup Manual y Automático:** exportación/importación `.zip` y copias rotativas locales.
@@ -225,9 +227,9 @@ compraclara/
 
 ---
 
-## 6. Base de Datos SQLite (12 Tablas, 24 Índices y Migración v2)
+## 6. Base de Datos SQLite (12 Tablas, 24 Índices y Migración v3)
 
-- Motor: **SQLite** vía **Drift 2.36** (`schemaVersion = 2`) con `PRAGMA foreign_keys = ON`, `PRAGMA journal_mode = WAL` en dispositivos nativos y **migración automática `v1 → v2`** sin pérdida de datos al actualizar.
+- Motor: **SQLite** vía **Drift 2.36** (`schemaVersion = 3`) con `PRAGMA foreign_keys = ON`, `PRAGMA journal_mode = WAL` en dispositivos nativos y **migración automática `v1 → v2 → v3`** sin pérdida de datos al actualizar.
 - Integridad referencial estricta (`ON DELETE RESTRICT`) + restricciones `CHECK` + **24 índices**.
 - Preparada desde el día 1 para sincronización y futuro portal web (`uuid`, `channel`, `is_public_catalog`, `sync_status`, `external_id`).
 
@@ -258,6 +260,7 @@ erDiagram
         string template_key UK
         string title
         string body
+        string target_module
     }
 ```
 
@@ -265,7 +268,7 @@ erDiagram
 | :-: | :--- | :--- |
 | 1 | `business_config` | Configuración única del negocio (`id = 1`), tema, privacidad, seguridad y backup |
 | 2 | `bank_accounts` | Cuentas bancarias del negocio para transferencias |
-| 3 | `message_templates` | 5 plantillas personalizables para WhatsApp asistido |
+| 3 | `message_templates` | Plantillas base y personalizadas para WhatsApp asistido filtradas por módulo (`VENTAS`, `COBROS`, `AMBOS`) |
 | 4 | `categories` | Categorías de ingresos de stock y productos |
 | 5 | `purchases` | Ingresos de stock / lotes con gastos adicionales y permiso de diferidos |
 | 6 | `products` | Productos del lote con costos, precios de venta, atributos y múltiples fotos (JSON) |
@@ -355,6 +358,7 @@ static const bool seedDemoData = !kReleaseMode &&
 - **`v1.2.2` (Build 5):** Dashboard con **Ganancia Total Aproximada al vender todo el stock** + **`% ganado`** con barra visual, y **navegación Atrás jerárquica** (Sub-pantalla → Módulo → Inicio → Confirmación de salida).
 - **`v1.3.0` (Build 6):** Rediseño completo del **Catálogo PDF en formato Celular 9:16 (tipo Historia)** con portada/contraportada, diseño de fondo gráfico suave sincronizado al tema pastel activo, badge `Última unidad` y enlaces clicables **`Pedir por WhatsApp`** en cada producto.
 - **`v1.4.0` (Build 7):** **Título obligatorio del catálogo** (usado como nombre del archivo `.pdf`) e **integración completa con Telegram** (módulo *Admin → Telegram* con Bot Token cifrado, autodetección de Chat ID y prueba de conexión; backups `.zip` directos a Telegram; publicación de Catálogo PDF y productos al canal; alertas automáticas de ventas/abonos + resumen diario; y chat asistido `t.me` para clientes).
+- **`v1.5.0` (Build 8):** Nuevo **módulo independiente de Cobros** (lista de todos los cobros pendientes —diferidos y pago único— con 1 fila por venta ordenada por fecha más cercana, semáforo de urgencia, badge en barra y acceso directo desde Inicio), separación estricta de acciones (**cobro/abonos solo en Cobros**, **Nota PNG/PDF solo en Ventas**), **Administración movida al encabezado superior**, **plantillas WhatsApp con creación personalizada y selector de módulo (`Ventas`, `Cobros`, `Ambos`)** sobre migración SQLite `v2 → v3`, y **rediseño completo del Dashboard ejecutivo** con vista **General** (todos los stocks) + **Por Stock**, 4 KPIs esenciales, 4 gráficas offline (`Ventas vs. Cobros` con rango `3m` por defecto, `Comparativa por Stock`, `Salud de Cobros y Caja` y `Avance de Inventario`) y desglose financiero desplegable.
 - **Evolución futura (ya preparada en BD y arquitectura):**
   - **WhatsApp Cloud API (Fase 2):** interfaz `WhatsAppNotificationService` + stub `WhatsAppCloudApiService` ya desacoplados.
   - **Portal Web / Tienda de Clientes (Punto de Venta Web):** esquema preparado con `uuid`, `channel` (`ADMIN_LOCAL` / `WEB_STORE`), `is_public_catalog`, `sync_status` y `external_id`.
